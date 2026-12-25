@@ -1,6 +1,6 @@
 # Heavy Duty Planner
 
-A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The goal is an installable app (PWA) that logs offline and saves its records to a Google Sheet in the owner's Google Drive.
+A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The goal is an Android app (APK) that logs offline and saves its records to a Google Sheet in the owner's Google Drive.
 
 ## How to work on this project
 
@@ -11,10 +11,11 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The go
 
 ## Stack
 
-- Plain HTML, CSS and JavaScript. No framework and no build step.
+- Plain HTML, CSS and JavaScript. No framework, and no build step for the website.
 - Google Apps Script as the backend, inside the Sheet.
 - A Google Sheet as the database.
-- GitHub Pages for hosting (from Milestone 4).
+- Capacitor 9 wraps the same files into an Android app. GitHub Actions builds it; nothing is installed on the owner's laptop. Android 8 or newer.
+- GitHub Pages for the website version, which the owner is keeping.
 
 ## Files
 
@@ -25,13 +26,28 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The go
 - `manifest.webmanifest`: the installed app's name, colours and icons
 - `sw.js`: the service worker. Keeps a copy of the app's files on the phone so it opens offline
 - `icons/`: `icon.svg` is the drawing; the PNGs are made from it. The maskable one has square corners, for Android to crop
+- `capacitor.config.json`, `package.json`, `package-lock.json`: the Android app's settings and exact Capacitor versions
+- `apk/`: `prepare.sh` makes the Android project, `sign.sh` signs the APK, `res/` has the Android icon and start-up screen (redraw `ic_plate.xml` if `icons/icon.svg` changes)
+- `.github/workflows/build-apk.yml`: the build itself
 - `apps-script/Code.gs`: the backend. The owner pastes it into the Sheet's Apps Script editor, so changes here only go live after they paste it again and deploy a new version
 
 Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderSettings` is in `sync.js`) that redraws it from the saved data.
 
 The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`.
 
-## Publishing a new version
+## Android app
+
+- App ID `io.github.hmza101.heavyduty`, name "Heavy Duty". **Never change the ID or the signing key**: either one makes updates impossible without uninstalling, which deletes unsynced data.
+- The owner starts a build by hand: Actions > Build APK > Run workflow. It adds `heavy-duty-1.N.apk` to Releases, where N counts the builds. Do not rename `build-apk.yml`, because that restarts the count.
+- Updates are not automatic. The owner downloads the new APK and installs it over the old one.
+- `android/`, `www/` and `node_modules/` are made during the build and never committed.
+- The signing key is the owner's. It is in the repo secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, with the owner's own copy outside this folder. Never commit it or ask for the password.
+- Android cloud backup is off, so the web app URL and token stay on the phone.
+- `IN_APK` in `app.js` is true inside the app. There, Export backup is hidden (the owner's choice) and the service worker is not used.
+- The phone's Back button closes an open menu or calendar, then goes to the Dashboard, then leaves the app (the owner's choice).
+- The app's storage is separate from the website's. Both sync with the same Sheet.
+
+## Publishing a new version of the website
 
 - GitHub Pages serves the `main` branch at https://hmza101.github.io/heavy-duty-planner/, so a push to `main` is live within minutes.
 - **Change `VERSION` in `sw.js` whenever any app file changes**, and add new files to `FILES` there. Without this, phones keep the old version.
@@ -89,5 +105,6 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 1. **Project setup** (done): public repo, separate files, this document.
 2. **Google Sheet database** (done): agree the Sheet layout, write the Apps Script. Every request must carry a secret token that the script checks. Give set-up instructions.
 3. **Connect the app, with offline logging** (done): a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
-4. **Installable** (built, waiting for the owner's OK): manifest, icon, service worker, GitHub Pages, and Android install steps. The app is called "Heavy Duty" under its icon. The owner also asked for the Dashboard, the calendar and the menu icons here.
-5. **Test**: a short checklist for the owner's phone.
+4. **Installable** (done): manifest, icon, service worker, GitHub Pages, and Android install steps. The app is called "Heavy Duty" under its icon. The owner also asked for the Dashboard, the calendar and the menu icons here.
+5. **Android app** (built, waiting for the owner's OK): a real APK instead of the home-screen website. Capacitor, built in the cloud by GitHub Actions, signed with the owner's key, downloaded from Releases.
+6. **Test**: on the APK, a short checklist for the owner's phone.

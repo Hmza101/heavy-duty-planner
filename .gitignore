@@ -8,3 +8,13 @@ mentzer-planner-backup*.json
 .env
 .env.*
 secrets*
+
+# Made while building the Android app
+node_modules/
+www/
+android/
+
+# Signing keys
+*.p12
+*.jks
+*.keystore

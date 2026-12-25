@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The weight plate from icons/icon.svg. The extra space around it is what Android crops. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+    <path android:strokeColor="#f0583a" android:strokeWidth="44" android:pathData="M226,384a158,158 0 1,0 316,0a158,158 0 1,0 -316,0" />
+    <path android:strokeColor="#f0583a" android:strokeWidth="16" android:pathData="M292,384a92,92 0 1,0 184,0a92,92 0 1,0 -184,0" />
+    <path android:fillColor="#e8eaf0" android:pathData="M354,384a30,30 0 1,0 60,0a30,30 0 1,0 -60,0" />
+</vector>

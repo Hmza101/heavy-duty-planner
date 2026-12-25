@@ -3,6 +3,8 @@ const WORKOUTS={
   A:{name:'Workout A',ex:['Leg Press','Incline Dumbbell Press','Lat Pulldown','Seated Dumbbell Shoulder Press','Leg Curl','Dumbbell Curl','Triceps Pushdown']},
   B:{name:'Workout B',ex:['Hack Squat (or Goblet Squat)','Flat Machine Chest Press','Seated Cable Row','Dumbbell Lateral Raise','Leg Extension','Hammer Curl','Overhead Triceps Extension']}
 };
+// True inside the Android app (the APK), false on the website.
+const IN_APK=!!(window.Capacitor&&window.Capacitor.isNativePlatform());
 const DAY=864e5;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,7 +235,7 @@ function renderPlan(){
       return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.n+1}</td><td>${x.date}</td><td>${x.week}</td><td>${x.phase}</td><td>${WORKOUTS[x.workout].name}</td><td>${st}</td></tr>`;}).join('')}
   </table></div>
   <div class="card row">
-    <button class="g" id="exp">Export backup (JSON)</button>
+    ${IN_APK?'':'<button class="g" id="exp">Export backup (JSON)</button>'}
     <label class="g">Import backup<input type="file" id="imp" accept="application/json" hidden></label>
     <button class="g" id="reset" style="margin-left:auto;color:var(--acc)">Reset all data</button>
   </div>`;
@@ -321,5 +323,15 @@ load();
 renderHome();
 
 // ---------- installed app ----------
-// sw.js keeps a copy of the app on the device, so it opens with no internet.
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
+// sw.js keeps a copy of the website on the device, so it opens with no internet. The APK has its files built in.
+if(!IN_APK&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
+// The phone's Back button: close the menu or calendar, then go to the Dashboard, then leave the app.
+if(IN_APK){
+  const phone=Capacitor.registerPlugin('App');
+  phone.addListener('backButton',()=>{
+    const open=document.querySelector('dialog[open]');
+    if(open)open.close();
+    else if(cur!=='home'){document.querySelector('nav [data-tab=home]').click();scrollTo(0,0);}
+    else phone.minimizeApp();
+  });
+}

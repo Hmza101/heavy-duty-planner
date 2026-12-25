@@ -1,0 +1,13 @@
+{
+  "name": "heavy-duty-planner",
+  "private": true,
+  "description": "Only used by GitHub to build the Android app. The website needs none of this.",
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

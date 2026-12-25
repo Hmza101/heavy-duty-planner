@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.hmza101.heavyduty",
+  "appName": "Heavy Duty",
+  "webDir": "www",
+  "backgroundColor": "#0f1115",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK"
+    }
+  }
+}
