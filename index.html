@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mentzer Heavy Duty Planner</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Mentzer Heavy Duty Planner</h1>
+  <div class="sub">Train, eat and rest, all tracked in this browser. Check with a doctor before starting.</div>
+</header>
+<nav id="nav">
+  <button data-tab="train" class="on">Train</button>
+  <button data-tab="eat">Eat</button>
+  <button data-tab="rest">Rest</button>
+  <button data-tab="plan">Plan</button>
+</nav>
+<main>
+  <section id="tab-train"></section>
+  <section id="tab-eat" class="hidden"></section>
+  <section id="tab-rest" class="hidden"></section>
+  <section id="tab-plan" class="hidden"></section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

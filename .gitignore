@@ -1,0 +1,10 @@
+# Local Claude settings
+.claude/
+
+# Planner backups hold personal data
+mentzer-planner-backup*.json
+
+# Secrets
+.env
+.env.*
+secrets*
