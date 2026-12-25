@@ -1,11 +1,16 @@
 :root{--bg:#0f1115;--card:#1a1d24;--line:#2a2f3a;--text:#e8eaf0;--mute:#8b93a7;--acc:#f0583a;--ok:#3fb67a;--warn:#e0a53a}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
-header{padding:16px 20px;border-bottom:1px solid var(--line)}
-h1{font-size:20px;margin:0}
-.sub{color:var(--mute);font-size:13px;margin-top:4px}
-nav{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-nav button{background:none;border:1px solid var(--line);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
+header{display:flex;gap:12px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+header button{flex:none}
+h1{font-size:20px;margin:0;flex:1;min-width:0}
+/* The menu slides in from the left. */
+#menu{position:fixed;inset:0 auto 0 0;width:240px;max-width:80vw;height:100%;max-height:none;margin:0;padding:0;background:var(--card);color:var(--text);border:0;border-right:1px solid var(--line)}
+#menu::backdrop{background:rgba(0,0,0,.6)}
+@media(prefers-reduced-motion:no-preference){#menu[open]{animation:slide .18s ease-out}}
+@keyframes slide{from{transform:translateX(-100%)}}
+nav{display:flex;flex-direction:column;gap:8px;padding:16px;min-height:100%}
+nav button{text-align:left;background:none;border:1px solid var(--line);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
 nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 main{padding:20px;max-width:920px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
@@ -18,6 +23,8 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:
 .tag{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--mute)}
 .tag.done{color:var(--ok);border-color:var(--ok)}
 .tag.warn{color:var(--warn);border-color:var(--warn)}
+.tag.bad{color:var(--acc);border-color:var(--acc)}
+button.tag{background:none;font:inherit;font-size:12px;cursor:pointer}
 .muted{color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .stat{background:var(--bg);border-radius:10px;padding:12px}

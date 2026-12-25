@@ -17,7 +17,8 @@ let cur='train', selN=null, eatDate=today(), restDate=today();
 const blank=()=>({start:today(),protein:150,sessions:{},food:{},recovery:{}});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  trackChanges();} // in sync.js: queues whatever changed for the Sheet
 function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.sessions[n].sets=S.sessions[n].sets||{};return S.sessions[n];}
 
 // 12 weeks, 3 sessions a week on days 0, 2, 4 of each week (a rest day between each).
@@ -117,7 +118,7 @@ $('tab-eat').addEventListener('change',e=>{
 $('tab-eat').addEventListener('click',e=>{
   if(e.target.id==='addFood'){
     const name=$('fName').value.trim();if(!name)return;
-    (S.food[eatDate]=S.food[eatDate]||[]).push({meal:$('meal').value,name,kcal:+$('fKcal').value||0,protein:+$('fProt').value||0});
+    (S.food[eatDate]=S.food[eatDate]||[]).push({id:newId(),meal:$('meal').value,name,kcal:+$('fKcal').value||0,protein:+$('fProt').value||0});
     save();renderEat();
   }
   if(e.target.dataset.del!==undefined){S.food[eatDate].splice(+e.target.dataset.del,1);save();renderEat();}
@@ -177,15 +178,14 @@ function renderPlan(){
     <button class="g" id="exp">Export backup (JSON)</button>
     <label class="g">Import backup<input type="file" id="imp" accept="application/json" hidden></label>
     <button class="g" id="reset" style="margin-left:auto;color:var(--acc)">Reset all data</button>
-  </div>
-  <p class="muted">Data is saved in this browser. Export a backup now and then.</p>`;
+  </div>`;
 }
 $('tab-plan').addEventListener('change',e=>{
   if(e.target.id==='startDay'&&e.target.value){S.start=e.target.value;save();renderPlan();}
   if(e.target.id==='imp'&&e.target.files[0]){
     const rd=new FileReader();
     rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||typeof d!=='object'||Array.isArray(d))throw 0;
-      S={...blank(),...d};S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};save();renderPlan();}catch(err){alert('That file is not a valid backup.');}};
+      importBackup(d);renderPlan();}catch(err){alert('That file is not a valid backup.');}};
     rd.readAsText(e.target.files[0]);
   }
 });
@@ -197,17 +197,21 @@ $('tab-plan').addEventListener('click',e=>{
     a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));
     a.download='mentzer-planner-backup.json';a.click();
   }
-  if(e.target.id==='reset'&&confirm('Delete all sessions, food and recovery data?')){S=blank();save();selN=null;renderPlan();}
+  if(e.target.id==='reset')resetAll();
 });
 
 // ---------- nav ----------
+$('menuBtn').addEventListener('click',()=>$('menu').showModal());
+$('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close();}); // a tap outside the panel
 $('nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  $('menu').close();
   cur=b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  ['train','eat','rest','plan'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
-  ({train:renderTrain,eat:renderEat,rest:renderRest,plan:renderPlan})[cur]();
+  ['train','eat','rest','plan','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
+  renderCurrent();
 });
+function renderCurrent(){({train:renderTrain,eat:renderEat,rest:renderRest,plan:renderPlan,settings:renderSettings})[cur]();}
 
 load();
 renderTrain();

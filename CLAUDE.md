@@ -18,12 +18,13 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The go
 
 ## Files
 
-- `index.html`: the page, with four empty tab sections
+- `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
-- `app.js`: plan logic, the four tabs and saving
+- `app.js`: plan logic, the four tabs, the menu and saving
+- `sync.js`: the Settings screen, the queue of changes, and syncing with the Sheet. Loaded after `app.js`
 - `apps-script/Code.gs`: the backend. The owner pastes it into the Sheet's Apps Script editor, so changes here only go live after they paste it again and deploy a new version
 
-Each tab has one render function in `app.js` (`renderTrain`, `renderEat`, `renderRest`, `renderPlan`) that redraws it from the saved data.
+Each tab has one render function in `app.js` (`renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderSettings` is in `sync.js`) that redraws it from the saved data.
 
 ## Plan logic
 
@@ -34,13 +35,24 @@ Each tab has one render function in `app.js` (`renderTrain`, `renderEat`, `rende
 
 ## Data
 
-Everything is in `localStorage` under `mentzer-planner-v1`:
+The planner's records are in `localStorage` under `mentzer-planner-v1`:
 
 - `start`: plan start date, `YYYY-MM-DD`
 - `protein`: daily protein target in grams
 - `sessions`: by session number, 0 to 35: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
-- `food`: by date, a list of `{meal, name, kcal, protein}`
+- `food`: by date, a list of `{id, meal, name, kcal, protein}`
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
+
+Two more keys belong to `sync.js`: `mentzer-planner-sync-v1` (the last known copy of each record, when it changed, and whether it is waiting to be sent) and `mentzer-planner-connection-v1` (the web app URL and token, on the device only).
+
+## Syncing
+
+- Every `save()` compares the planner with the last known records and queues what changed, so new features only need to call `save()`.
+- It reads the Sheet and sends changes when the app opens, comes back into view or comes back online. While in use, changes are sent 3 seconds after the last edit. Failures retry every minute.
+- The newest change to each record wins. The first start date and protein target are defaults with a 1970 stamp, so a new install never overwrites the Sheet's.
+- Records missing from the Sheet are removed from the phone, unless they are still waiting to be sent. Connecting to a different URL sends everything instead.
+- Import merges the backup into the phone and Sheet. Reset wipes both and is blocked offline.
+- Syncing is silent: no pop-ups. The header label shows Synced, "N waiting", Failed or Not connected. Tapping it syncs now, and explains a failure.
 
 ## Google Sheet
 
@@ -56,14 +68,14 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 
 - Sessions are 1 to 36 in the Sheet and 0 to 35 in the app. Sets are 1 and 2 in the Sheet and 0 and 1 in the app.
 - `updated_at` is UTC, like `2026-12-25T18:40:05.123Z`. An older change never overwrites a newer one.
-- Removing a food marks it `deleted`; the row stays. "Reset all data" must also wipe the Sheet (the `reset` action). The app does not do either yet: that is Milestone 3.
+- Removing a food marks it `deleted`; the row stays.
 - Requests are POSTs with a JSON body, `{token, action, records}`. The actions are `ping`, `read`, `save` and `reset`. The reply is `{ok: true, ...}` or `{ok: false, error}`.
 - The token lives only in the script's Script properties, as `TOKEN`, and must be at least 32 characters.
 
 ## Milestones
 
 1. **Project setup** (done): public repo, separate files, this document.
-2. **Google Sheet database** (script written, waiting for the owner to deploy it and give their OK): agree the Sheet layout, write the Apps Script. Every request must carry a secret token that the script checks. Give set-up instructions.
-3. **Connect the app, with offline logging**: a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
+2. **Google Sheet database** (done): agree the Sheet layout, write the Apps Script. Every request must carry a secret token that the script checks. Give set-up instructions.
+3. **Connect the app, with offline logging** (built, waiting for the owner's OK): a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
 4. **Installable**: manifest, icon, service worker, GitHub Pages, and Android install steps. Ask the owner for the icon and app name.
 5. **Test**: a short checklist for the owner's phone.
