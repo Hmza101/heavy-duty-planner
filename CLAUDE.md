@@ -20,11 +20,23 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The go
 
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
-- `app.js`: plan logic, the four tabs, the menu and saving
+- `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
 - `sync.js`: the Settings screen, the queue of changes, and syncing with the Sheet. Loaded after `app.js`
+- `manifest.webmanifest`: the installed app's name, colours and icons
+- `sw.js`: the service worker. Keeps a copy of the app's files on the phone so it opens offline
+- `icons/`: `icon.svg` is the drawing; the PNGs are made from it. The maskable one has square corners, for Android to crop
 - `apps-script/Code.gs`: the backend. The owner pastes it into the Sheet's Apps Script editor, so changes here only go live after they paste it again and deploy a new version
 
-Each tab has one render function in `app.js` (`renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderSettings` is in `sync.js`) that redraws it from the saved data.
+Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderSettings` is in `sync.js`) that redraws it from the saved data.
+
+The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`.
+
+## Publishing a new version
+
+- GitHub Pages serves the `main` branch at https://hmza101.github.io/heavy-duty-planner/, so a push to `main` is live within minutes.
+- **Change `VERSION` in `sw.js` whenever any app file changes**, and add new files to `FILES` there. Without this, phones keep the old version.
+- Updates are silent: they download in the background and appear after the app is fully closed and reopened.
+- To test, use a local web server. The service worker does not run from a file opened directly.
 
 ## Plan logic
 
@@ -76,6 +88,6 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 
 1. **Project setup** (done): public repo, separate files, this document.
 2. **Google Sheet database** (done): agree the Sheet layout, write the Apps Script. Every request must carry a secret token that the script checks. Give set-up instructions.
-3. **Connect the app, with offline logging** (built, waiting for the owner's OK): a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
-4. **Installable**: manifest, icon, service worker, GitHub Pages, and Android install steps. Ask the owner for the icon and app name.
+3. **Connect the app, with offline logging** (done): a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
+4. **Installable** (built, waiting for the owner's OK): manifest, icon, service worker, GitHub Pages, and Android install steps. The app is called "Heavy Duty" under its icon. The owner also asked for the Dashboard, the calendar and the menu icons here.
 5. **Test**: a short checklist for the owner's phone.

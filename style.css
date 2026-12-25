@@ -9,8 +9,8 @@ h1{font-size:20px;margin:0;flex:1;min-width:0}
 #menu::backdrop{background:rgba(0,0,0,.6)}
 @media(prefers-reduced-motion:no-preference){#menu[open]{animation:slide .18s ease-out}}
 @keyframes slide{from{transform:translateX(-100%)}}
-nav{display:flex;flex-direction:column;gap:8px;padding:16px;min-height:100%}
-nav button{text-align:left;background:none;border:1px solid var(--line);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
+nav{display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:16px;min-height:100%} /* entries sit at the bottom */
+nav button{display:flex;align-items:center;gap:12px;text-align:left;background:none;border:1px solid var(--line);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
 nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 main{padding:20px;max-width:920px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
@@ -44,3 +44,24 @@ button.tag{background:none;font:inherit;font-size:12px;cursor:pointer}
 }
 .hidden{display:none}
 small{color:var(--mute)}
+nav svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* The calendar, and the button that opens it. */
+button.date{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+#cal{width:340px;max-width:calc(100vw - 24px);padding:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px}
+#cal::backdrop{background:rgba(0,0,0,.6)}
+.calHead,.calFoot{display:flex;justify-content:space-between;align-items:center}
+.calHead button{width:42px;height:42px;font-size:20px;line-height:1}
+#calDays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:10px 0;text-align:center}
+#calDays small{padding:6px 0}
+#calDays button{height:42px;padding:0;background:none;color:var(--text);border:1px solid transparent;border-radius:8px;font:inherit;cursor:pointer}
+#calDays button:hover{background:var(--line)}
+#calDays button.now{border-color:var(--acc)}
+#calDays button.on{background:var(--acc);color:#fff}
+/* Dashboard cards open their page when tapped. */
+.go{cursor:pointer}
+button.go{display:block;width:100%;font:inherit;color:inherit;text-align:left}
+button.go .grid{margin-top:10px}
+.go h2{font-size:20px;margin:6px 0 4px}
+@media(hover:hover){.go:hover{border-color:var(--mute)}}
+/* The up and down arrows in number boxes, in the app's colours. Phones do not show them. */
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;width:22px;height:26px;margin:-3px -3px -3px 4px;border-radius:5px;cursor:pointer;background:var(--line) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26' fill='none' stroke='%23e8eaf0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 9.5 11 6l3.5 3.5M7.5 16.5 11 20l3.5-3.5'/%3E%3C/svg%3E") center/100% 100%}

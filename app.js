@@ -13,7 +13,7 @@ function diffDays(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T1
 
 // ---------- state ----------
 let S;
-let cur='train', selN=null, eatDate=today(), restDate=today();
+let cur='home', selN=null, eatDate=today(), restDate=today();
 const blank=()=>({start:today(),protein:150,sessions:{},food:{},recovery:{}});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};}
@@ -35,6 +35,68 @@ function lastFor(ex,n){for(let k=n-1;k>=0;k--){const x=S.sessions[k];if(x&&x.set
 
 // The latest day a session was actually marked done (not its planned date).
 function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.doneOn).map(x=>x.doneOn).sort().pop()||null;}
+
+// ---------- Dashboard ----------
+const nextSession=()=>schedule().find(x=>x.date>=today()&&!(S.sessions[x.n]&&S.sessions[x.n].done))||null;
+const doneCount=()=>schedule().filter(x=>S.sessions[x.n]&&S.sessions[x.n].done).length;
+function avgSleep(){
+  const sl=[...Array(7)].map((_,i)=>S.recovery[addDays(today(),-i)]).filter(x=>x&&x.sleep).map(x=>+x.sleep);
+  return sl.length?(sl.reduce((a,b)=>a+b,0)/sl.length).toFixed(1):'–';
+}
+function foodTotals(date){
+  const list=S.food[date]||[], sum=k=>list.reduce((a,x)=>a+(+x[k]||0),0), tp=sum('protein');
+  return {tk:sum('kcal'),tp,pct:Math.min(100,Math.round(tp/(S.protein||1)*100))};
+}
+function renderHome(){
+  const t=today(), total=schedule().length, done=doneCount(), next=nextSession();
+  const day=diffDays(S.start,t), week=Math.min(12,Math.floor(day/7)+1);
+  const {tk,tp,pct}=foodTotals(t), avg=avgSleep(), last=lastTrained();
+  const weighed=Object.keys(S.recovery).filter(d=>S.recovery[d]&&S.recovery[d].weight).sort().pop();
+  const when=next&&(next.date===t?'Today':next.date===addDays(t,1)?'Tomorrow':showDate(next.date,{weekday:'long',day:'numeric',month:'short'}));
+  const bar=p=>`<div class="bar"><div style="width:${p}%"></div></div>`;
+  $('tab-home').innerHTML=`
+  <div class="card go" data-open="${next?'train':'plan'}">
+    <small>Next session</small>
+    ${next?`<h2>${when} · ${WORKOUTS[next.workout].name}</h2>
+    <div class="muted">Session ${next.n+1} of ${total} · Week ${next.week}, Phase ${next.phase}</div>
+    <button class="p" style="margin-top:12px">Open in Train</button>`
+    :`<h2>${done===total?'All sessions done':'No sessions left in the plan'}</h2>
+    <button class="p" style="margin-top:12px">Open Plan</button>`}
+  </div>
+  <button class="card go" data-open="plan">
+    <small>Programme progress</small>
+    <div class="grid">
+      <div class="stat"><small>Sessions done</small><b>${done} / ${total}</b>${bar(done/total*100)}</div>
+      <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.start,{day:'numeric',month:'short'}):week+' / 12'}</b></div>
+    </div>
+  </button>
+  <button class="card go" data-open="eat">
+    <small>Today's food</small>
+    <div class="grid">
+      <div class="stat"><small>Calories</small><b>${tk}</b></div>
+      <div class="stat"><small>Protein</small><b>${tp} / ${S.protein} g</b>${bar(pct)}</div>
+    </div>
+  </button>
+  <button class="card go" data-open="rest">
+    <small>Recovery</small>
+    <div class="grid">
+      <div class="stat"><small>Days since last completed session</small><b>${last?diffDays(last,t):'–'}</b></div>
+      <div class="stat"><small>Avg sleep, last 7 days</small><b>${avg}${avg!=='–'?' h':''}</b></div>
+      <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b></div>
+    </div>
+  </button>`;
+}
+$('tab-home').addEventListener('click',e=>{
+  const card=e.target.closest('[data-open]');if(!card)return;
+  const next=nextSession(), tab=card.dataset.open;
+  if(tab==='train'&&next)selN=next.n;
+  if(tab==='eat')eatDate=today();
+  if(tab==='rest')restDate=today();
+  document.querySelector(`nav [data-tab=${tab}]`).click();
+  scrollTo(0,0);
+});
+// The app may have been left open since yesterday.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur==='home')renderHome();});
 
 // ---------- Train ----------
 function renderTrain(){
@@ -90,11 +152,10 @@ $('tab-train').addEventListener('click',e=>{
 // ---------- Eat ----------
 function renderEat(){
   const list=S.food[eatDate]||[];
-  const tk=list.reduce((a,x)=>a+(+x.kcal||0),0), tp=list.reduce((a,x)=>a+(+x.protein||0),0);
-  const pct=Math.min(100,Math.round(tp/(S.protein||1)*100));
+  const {tk,tp,pct}=foodTotals(eatDate);
   $('tab-eat').innerHTML=`
   <div class="card row">
-    <label class="muted">Day</label><input type="date" id="eatDay" value="${eatDate}">
+    <label class="muted">Day</label>${dateButton('eatDay',eatDate,'Day')}
     <label class="muted" style="margin-left:auto">Protein target (g)</label><input type="number" id="protT" value="${S.protein}" style="width:100px">
   </div>
   <div class="card"><div class="grid">
@@ -127,13 +188,11 @@ $('tab-eat').addEventListener('click',e=>{
 // ---------- Rest ----------
 function renderRest(){
   const r=S.recovery[restDate]||{};
-  const weekDays=[...Array(7)].map((_,i)=>addDays(today(),-i)).map(d=>S.recovery[d]).filter(Boolean);
-  const sl=weekDays.filter(x=>x.sleep).map(x=>+x.sleep);
-  const avg=sl.length?(sl.reduce((a,b)=>a+b,0)/sl.length).toFixed(1):'–';
+  const avg=avgSleep();
   const last=lastTrained();
   const since=last?diffDays(last,today()):null;
   $('tab-rest').innerHTML=`
-  <div class="card row"><label class="muted">Day</label><input type="date" id="restDay" value="${restDate}"></div>
+  <div class="card row"><label class="muted">Day</label>${dateButton('restDay',restDate,'Day')}</div>
   <div class="card"><div class="grid">
     <label class="stat"><small>Sleep (hours)</small><input type="number" step="0.5" min="0" data-r="sleep" value="${esc(r.sleep??'')}" style="width:100%"></label>
     <label class="stat"><small>Water (litres)</small><input type="number" step="0.1" min="0" data-r="water" value="${esc(r.water??'')}" style="width:100%"></label>
@@ -157,11 +216,10 @@ $('tab-rest').addEventListener('input',e=>{
 // ---------- Plan ----------
 function renderPlan(){
   const sch=schedule(),t=today();
-  const done=sch.filter(x=>S.sessions[x.n]&&S.sessions[x.n].done).length;
-  const next=sch.find(x=>x.date>=t&&!(S.sessions[x.n]&&S.sessions[x.n].done))||null;
+  const done=doneCount(), next=nextSession();
   $('tab-plan').innerHTML=`
   <div class="card row">
-    <label class="muted">Plan start date</label><input type="date" id="startDay" value="${S.start}">
+    <label class="muted">Plan start date</label>${dateButton('startDay',S.start,'Plan start date')}
     <span class="muted">Changing this shifts all dates. Logged data stays with each session number.</span>
   </div>
   <div class="card"><div class="grid">
@@ -200,6 +258,52 @@ $('tab-plan').addEventListener('click',e=>{
   if(e.target.id==='reset')resetAll();
 });
 
+// ---------- calendar ----------
+// A date button works like a date box: it has a value, and sends "change" when a day is picked.
+const showDate=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString(undefined,o);
+const DAY_MONTH_YEAR={day:'numeric',month:'short',year:'numeric'};
+function dateButton(id,value,label){return `<button type="button" class="date" id="${id}" value="${esc(value)}" aria-label="${label}, ${showDate(value,DAY_MONTH_YEAR)}">${showDate(value,DAY_MONTH_YEAR)}</button>`;}
+// The week starts on the day the phone's language uses, or Monday if it does not say.
+const WEEK_START=(()=>{try{const l=new Intl.Locale(navigator.language);return (l.getWeekInfo?l.getWeekInfo():l.weekInfo).firstDay%7;}catch(e){return 1;}})();
+let calFor, calPicked, calDay; // the button's id, its date, and the day the calendar is on
+function renderCal(focus){
+  const first=calDay.slice(0,8)+'01', next=addDays(first,31).slice(0,8)+'01';
+  const blanks=(new Date(first+'T12:00:00').getDay()-WEEK_START+7)%7;
+  const sunday='2023-01-01'; // any Sunday, to name the weekdays
+  $('calMonth').textContent=showDate(first,{month:'long',year:'numeric'});
+  $('calDays').innerHTML=[...Array(7)].map((_,i)=>`<small>${showDate(addDays(sunday,WEEK_START+i),{weekday:'short'})}</small>`).join('')
+    +'<span></span>'.repeat(blanks)
+    +[...Array(diffDays(first,next))].map((_,i)=>{const d=addDays(first,i);
+      return `<button data-day="${d}" class="${d===calPicked?'on':''} ${d===today()?'now':''}" aria-pressed="${d===calPicked}" aria-label="${showDate(d,{weekday:'long',...DAY_MONTH_YEAR})}">${i+1}</button>`;}).join('');
+  if(focus)$('calDays').querySelector(`[data-day="${calDay}"]`).focus();
+}
+function pickDay(d){
+  $('cal').close();
+  const b=$(calFor);if(!b)return;
+  b.value=d;b.dispatchEvent(new Event('change',{bubbles:true}));
+}
+document.querySelector('main').addEventListener('click',e=>{
+  const b=e.target.closest('button.date');if(!b)return;
+  calFor=b.id;calPicked=calDay=b.value;
+  $('cal').showModal();renderCal(true);
+});
+$('cal').addEventListener('click',e=>{
+  const {day,move}=e.target.dataset;
+  if(day)pickDay(day);
+  else if(move){calDay=addDays(calDay.slice(0,8)+'01',move>0?31:-1).slice(0,8)+'01';renderCal();}
+  else if(e.target.id==='calToday')pickDay(today());
+  else if(e.target.id==='calClose')$('cal').close();
+  else if(e.target===$('cal')){ // a tap outside the calendar, not on its edge
+    const r=$('cal').getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('cal').close();
+  }
+});
+$('cal').addEventListener('keydown',e=>{
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
+  if(!step||!e.target.dataset.day)return;
+  e.preventDefault();calDay=addDays(e.target.dataset.day,step);renderCal(true);
+});
+
 // ---------- nav ----------
 $('menuBtn').addEventListener('click',()=>$('menu').showModal());
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close();}); // a tap outside the panel
@@ -208,10 +312,14 @@ $('nav').addEventListener('click',e=>{
   $('menu').close();
   cur=b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  ['train','eat','rest','plan','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
+  ['home','train','eat','rest','plan','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
   renderCurrent();
 });
-function renderCurrent(){({train:renderTrain,eat:renderEat,rest:renderRest,plan:renderPlan,settings:renderSettings})[cur]();}
+function renderCurrent(){({home:renderHome,train:renderTrain,eat:renderEat,rest:renderRest,plan:renderPlan,settings:renderSettings})[cur]();}
 
 load();
-renderTrain();
+renderHome();
+
+// ---------- installed app ----------
+// sw.js keeps a copy of the app on the device, so it opens with no internet.
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
