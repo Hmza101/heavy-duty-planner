@@ -50,11 +50,11 @@ function renderTrain(){
   const body=WORKOUTS[it.workout].ex.map(ex=>{
     const v=s.sets[ex]||{}, pv=lastFor(ex,selN)||{};
     return `<div class="ex"><b>${esc(ex)}</b>
-      <div class="row" style="margin-top:8px">${labels.map((lb,i)=>`
+      <div class="row" style="margin-top:8px">${labels.map((lb,i)=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${pv[i+'-w']!=null?'last '+esc(pv[i+'-w']):'kg'}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
         <input type="number" min="0" placeholder="${pv[i+'-r']!=null?'last '+esc(pv[i+'-r']):'reps'}" value="${esc(v[i+'-r']??'')}" data-ex="${esc(ex)}" data-k="${i}-r" style="width:110px">
-        <span style="width:12px"></span>`).join('')}
+        <span class="gap" style="width:12px"></span></div>`).join('')}
       </div></div>`;
   }).join('');
   $('tab-train').innerHTML=`

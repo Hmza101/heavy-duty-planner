@@ -27,5 +27,13 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:
 .bar div{height:100%;background:var(--ok)}
 .ex{padding:10px 0;border-bottom:1px solid var(--line)}
 .ex:last-child{border-bottom:0}
+/* Side by side when there is room; one line per set when there is not. */
+.set{display:contents}
+@media(max-width:780px){
+  .set{display:flex;gap:10px;align-items:center;width:100%}
+  .set .muted{flex:none}
+  .set input{min-width:0}
+  .set .gap{display:none}
+}
 .hidden{display:none}
 small{color:var(--mute)}
