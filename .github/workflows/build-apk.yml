@@ -1,5 +1,6 @@
 # Builds the Android app and puts it on the Releases page.
 # To run it: GitHub > Actions > Build APK > Run workflow.
+# Run on main for a real version. Run on another branch to test it: that release is marked Pre-release.
 #
 # Keep this file's name. GitHub counts the builds per file, and that count is the app's version.
 name: Build APK
@@ -14,7 +15,6 @@ concurrency: build-apk
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,6 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          test=(); [ "$GITHUB_REF" = refs/heads/main ] || test=(--prerelease)
           gh release create "v1.$GITHUB_RUN_NUMBER" "heavy-duty-1.$GITHUB_RUN_NUMBER.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Heavy Duty 1.$GITHUB_RUN_NUMBER" \
-            --notes "Download the .apk file below on your phone and open it to install."
+            "${test[@]}" --notes "Download the .apk file below on your phone and open it to install."

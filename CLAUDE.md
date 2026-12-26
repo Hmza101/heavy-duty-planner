@@ -1,6 +1,6 @@
 # Heavy Duty Planner
 
-A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme. The goal is an Android app (APK) that logs offline and saves its records to a Google Sheet in the owner's Google Drive.
+A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme: one full body week, then push, pull, legs. The goal is an Android app (APK) that logs offline and saves its records to a Google Sheet in the owner's Google Drive.
 
 ## How to work on this project
 
@@ -38,8 +38,8 @@ The Dashboard (`home`) is the first page. Its cards open the page they are about
 ## Android app
 
 - App ID `io.github.hmza101.heavyduty`, name "Heavy Duty". **Never change the ID or the signing key**: either one makes updates impossible without uninstalling, which deletes unsynced data.
-- The owner starts a build by hand: Actions > Build APK > Run workflow. It adds `heavy-duty-1.N.apk` to Releases, where N counts the builds. Do not rename `build-apk.yml`, because that restarts the count.
-- Updates are not automatic. The owner downloads the new APK and installs it over the old one.
+- The owner starts a build by hand: Actions > Build APK > Run workflow. It adds `heavy-duty-1.N.apk` to Releases, where N counts the builds. Run on a branch, it makes a test APK marked Pre-release, so the owner can try a pull request before merging it. Do not rename `build-apk.yml`, because that restarts the count.
+- Updates are not automatic. The owner downloads the new APK and installs it over the old one. Their Samsung phone blocks this until Auto Blocker is paused; they turn it back on afterwards.
 - `android/`, `www/` and `node_modules/` are made during the build and never committed.
 - The signing key is the owner's. It is in the repo secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, with the owner's own copy outside this folder. Never commit it or ask for the password.
 - Android cloud backup is off, so the web app URL and token stay on the phone.
@@ -56,18 +56,20 @@ The Dashboard (`home`) is the first page. Its cards open the page they are about
 
 ## Plan logic
 
-- 12 weeks, 3 sessions a week on days 0, 2 and 4 of each week: 36 sessions.
-- Workouts A and B alternate, starting with A.
-- Weeks 1-2 are the learning phase: Set 1 and Set 2. From week 3 it is Heavy Duty: Warm-up and Working set.
+- 12 weeks, 3 sessions a week on days 0, 2 and 4 of each week: 36 sessions. The default start is Monday 2026-12-28.
+- Week 1 is the learning phase: Full Body A, B, A, with Set 1 and Set 2. From week 2 it is Heavy Duty: Push, Pull, Legs, with Warm-up and Working set.
+- The previous plan (workouts A and B alternating, learning phase in weeks 1-2) is kept as history. It is sessions 0 to 35 in the data and the current plan is 36 to 71. The app shows both as 1 to 36.
+- The previous plan's logged sessions are in a folded list at the bottom of Plan. They do not count in the progress figures, but do fill in the last weights.
 - Days since the last session count from the day it was marked done, not its planned date.
 
 ## Data
 
 The planner's records are in `localStorage` under `mentzer-planner-v1`:
 
-- `start`: plan start date, `YYYY-MM-DD`
+- `start`: the previous plan's start date, `YYYY-MM-DD`
+- `planStart`: the current plan's start date
 - `protein`: daily protein target in grams
-- `sessions`: by session number, 0 to 35: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
+- `sessions`: by session number, 0 to 71: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
 - `food`: by date, a list of `{id, meal, name, kcal, protein}`
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
 
@@ -77,7 +79,7 @@ Two more keys belong to `sync.js`: `mentzer-planner-sync-v1` (the last known cop
 
 - Every `save()` compares the planner with the last known records and queues what changed, so new features only need to call `save()`.
 - It reads the Sheet and sends changes when the app opens, comes back into view or comes back online. While in use, changes are sent 3 seconds after the last edit. Failures retry every minute.
-- The newest change to each record wins. The first start date and protein target are defaults with a 1970 stamp, so a new install never overwrites the Sheet's.
+- The newest change to each record wins. The first start dates and protein target are defaults with a 1970 stamp, so a new install never overwrites the Sheet's.
 - Records missing from the Sheet are removed from the phone, unless they are still waiting to be sent. Connecting to a different URL sends everything instead.
 - Import merges the backup into the phone and Sheet. Reset wipes both and is blocked offline.
 - Syncing is silent: no pop-ups. The header label shows Synced, "N waiting", Failed or Not connected. Tapping it syncs now, and explains a failure.
@@ -88,13 +90,13 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 
 | Tab | Unique by | Other columns |
 |---|---|---|
-| Settings | setting | value, updated_at |
-| Sessions | session (1 to 36) | week, phase, workout, done, done_on, note, updated_at |
+| Settings | setting (`start_date`, `plan_start_date`, `protein_target_g`) | value, updated_at |
+| Sessions | session (1 to 72) | week, phase, workout, done, done_on, note, updated_at |
 | Sets | session, exercise, set_number | set_label, weight_kg, reps, updated_at |
 | Food | id | date, meal, name, kcal, protein_g, deleted, updated_at |
 | Recovery | date | sleep_hours, water_litres, soreness, body_weight_kg, notes, updated_at |
 
-- Sessions are 1 to 36 in the Sheet and 0 to 35 in the app. Sets are 1 and 2 in the Sheet and 0 and 1 in the app.
+- Sessions are 1 to 72 in the Sheet and 0 to 71 in the data; 37 to 72 are the current plan. Sets are 1 and 2 in the Sheet and 0 and 1 in the app.
 - `updated_at` is UTC, like `2026-12-25T18:40:05.123Z`. An older change never overwrites a newer one.
 - Removing a food marks it `deleted`; the row stays.
 - Requests are POSTs with a JSON body, `{token, action, records}`. The actions are `ping`, `read`, `save` and `reset`. The reply is `{ok: true, ...}` or `{ok: false, error}`.
@@ -106,5 +108,8 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 2. **Google Sheet database** (done): agree the Sheet layout, write the Apps Script. Every request must carry a secret token that the script checks. Give set-up instructions.
 3. **Connect the app, with offline logging** (done): a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
 4. **Installable** (done): manifest, icon, service worker, GitHub Pages, and Android install steps. The app is called "Heavy Duty" under its icon. The owner also asked for the Dashboard, the calendar and the menu icons here.
-5. **Android app** (built, waiting for the owner's OK): a real APK instead of the home-screen website. Capacitor, built in the cloud by GitHub Actions, signed with the owner's key, downloaded from Releases.
-6. **Test**: on the APK, a short checklist for the owner's phone.
+5. **Android app** (done): a real APK instead of the home-screen website. Capacitor, built in the cloud by GitHub Actions, signed with the owner's key, downloaded from Releases.
+6. **Test** (checklist given, waiting for the owner's results): on the APK, a short checklist for the owner's phone.
+7. **New training plan** (built, waiting for the owner to test the APK): one full body week from 2026-12-28, then push, pull, legs. Test APKs can be built from a branch.
+8. **Muscle groups tab** (next, ask the owner's choices first): one card per muscle group, with its machines, pictures and instructions.
+9. **App feel** (after that, ask the owner's choices first): no blue tap highlight, smooth animations, and a notes field that feels like a mobile app's.

@@ -44,6 +44,8 @@ button.tag{background:none;font:inherit;font-size:12px;cursor:pointer}
 }
 .hidden{display:none}
 small{color:var(--mute)}
+summary{cursor:pointer}
+details[open] summary{margin-bottom:10px}
 nav svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* The calendar, and the button that opens it. */
 button.date{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}

@@ -4,7 +4,7 @@
 // Change VERSION every time any file in FILES changes. That is how phones notice an update:
 // the new files download in the background and are used after the app is fully closed and reopened.
 
-const VERSION='3';
+const VERSION='4';
 const PREFIX='heavy-duty-planner-', CACHE=PREFIX+VERSION;
 const FILES=['./','index.html','style.css','app.js','sync.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
 
