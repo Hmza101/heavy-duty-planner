@@ -200,7 +200,7 @@ function sync(readFirst){
 }
 // Never redraw under the owner's fingers.
 function renderWhenFree(){
-  const busy=document.activeElement&&document.activeElement.closest('main input,main select,main textarea');
+  const busy=document.activeElement&&document.activeElement.closest('main input,main select,#noteBox');
   const halfTyped=cur==='eat'&&['fName','fKcal','fProt'].some(id=>$(id)&&$(id).value);
   if(renderLater&&!busy&&!halfTyped&&cur!=='settings'){renderLater=false;renderCurrent();}
 }
