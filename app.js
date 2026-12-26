@@ -1,7 +1,7 @@
 const KEY='mentzer-planner-v1';
 const FULL_A=['Leg Press','Incline Dumbbell Press','Lat Pulldown','Seated Dumbbell Shoulder Press','Leg Curl','Dumbbell Curl','Triceps Pushdown'];
 const FULL_B=['Hack Squat (or Goblet Squat)','Flat Machine Chest Press','Seated Cable Row','Dumbbell Lateral Raise','Leg Extension','Hammer Curl','Overhead Triceps Extension'];
-// The key is what the Sheet's workout column says.
+// The key is what the database's workout column says.
 const WORKOUTS={
   A:{name:'Workout A',ex:FULL_A},
   B:{name:'Workout B',ex:FULL_B},
@@ -26,11 +26,11 @@ function diffDays(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T1
 // ---------- state ----------
 let S;
 let cur='home', selN=null, eatDate=today(), restDate=today();
-const blank=()=>({start:today(),planStart:today()>PLAN_START?today():PLAN_START,protein:150,sessions:{},food:{},recovery:{}});
+const blank=()=>({start:today(),planStart:today()>PLAN_START?today():PLAN_START,protein:150,sessions:{},food:{},recovery:{},profile:{}});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
-  S.planStart=S.planStart||PLAN_START;S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};}
+  S.planStart=S.planStart||PLAN_START;S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
-  trackChanges();} // in sync.js: queues whatever changed for the Sheet
+  trackChanges();} // in sync.js: queues whatever changed for the database
 function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.sessions[n].sets=S.sessions[n].sets||{};return S.sessions[n];}
 
 // Both plans: 12 weeks, 3 sessions a week on days 0, 2, 4 of each week (a rest day between each).
@@ -298,6 +298,8 @@ $('tab-plan').addEventListener('click',e=>{
 const showDate=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString(undefined,o);
 const DAY_MONTH_YEAR={day:'numeric',month:'short',year:'numeric'};
 function dateButton(id,value,label){return `<button type="button" class="date" id="${id}" value="${esc(value)}" aria-label="${label}, ${showDate(value,DAY_MONTH_YEAR)}">${showDate(value,DAY_MONTH_YEAR)}</button>`;}
+// The date of birth may be empty, and its calendar has lists to jump to a month and year.
+const birthButton=v=>`<button type="button" class="date" id="birthDay" value="${esc(v||'')}" aria-label="Date of birth">${v?showDate(v,DAY_MONTH_YEAR):'Choose'}</button>`;
 // The week starts on the day the phone's language uses, or Monday if it does not say.
 const WEEK_START=(()=>{try{const l=new Intl.Locale(navigator.language);return (l.getWeekInfo?l.getWeekInfo():l.weekInfo).firstDay%7;}catch(e){return 1;}})();
 let calFor, calPicked, calDay; // the button's id, its date, and the day the calendar is on
@@ -305,11 +307,17 @@ function renderCal(focus){
   const first=calDay.slice(0,8)+'01', next=addDays(first,31).slice(0,8)+'01';
   const blanks=(new Date(first+'T12:00:00').getDay()-WEEK_START+7)%7;
   const sunday='2023-01-01'; // any Sunday, to name the weekdays
-  $('calMonth').textContent=showDate(first,{month:'long',year:'numeric'});
+  const birth=calFor==='birthDay', options=(list,on)=>list.map(([v,t])=>`<option value="${v}" ${v===on?'selected':''}>${t}</option>`).join('');
+  if(birth){
+    const year=+today().slice(0,4), two=n=>String(n).padStart(2,'0');
+    $('calMonth').innerHTML=`<select id="calM" aria-label="Month">${options([...Array(12)].map((_,i)=>[two(i+1),showDate(`2023-${two(i+1)}-01`,{month:'short'})]),first.slice(5,7))}</select>
+      <select id="calY" aria-label="Year">${options([...Array(110)].map((_,i)=>[String(year-i),year-i]),first.slice(0,4))}</select>`;
+  }else $('calMonth').textContent=showDate(first,{month:'long',year:'numeric'});
+  $('calToday').textContent=birth?'Clear':'Today';
   $('calDays').innerHTML=[...Array(7)].map((_,i)=>`<small>${showDate(addDays(sunday,WEEK_START+i),{weekday:'short'})}</small>`).join('')
     +'<span></span>'.repeat(blanks)
     +[...Array(diffDays(first,next))].map((_,i)=>{const d=addDays(first,i);
-      return `<button data-day="${d}" class="${d===calPicked?'on':''} ${d===today()?'now':''}" aria-pressed="${d===calPicked}" aria-label="${showDate(d,{weekday:'long',...DAY_MONTH_YEAR})}">${i+1}</button>`;}).join('');
+      return `<button data-day="${d}" ${birth&&d>today()?'disabled':''} class="${d===calPicked?'on':''} ${d===today()?'now':''}" aria-pressed="${d===calPicked}" aria-label="${showDate(d,{weekday:'long',...DAY_MONTH_YEAR})}">${i+1}</button>`;}).join('');
   if(focus)$('calDays').querySelector(`[data-day="${calDay}"]`).focus();
 }
 function pickDay(d){
@@ -319,19 +327,23 @@ function pickDay(d){
 }
 document.querySelector('main').addEventListener('click',e=>{
   const b=e.target.closest('button.date');if(!b)return;
-  calFor=b.id;calPicked=calDay=b.value;
+  calFor=b.id;calPicked=b.value;calDay=b.value||'2000-01-01';
   $('cal').showModal();renderCal(true);
 });
 $('cal').addEventListener('click',e=>{
   const {day,move}=e.target.dataset;
   if(day)pickDay(day);
   else if(move){calDay=addDays(calDay.slice(0,8)+'01',move>0?31:-1).slice(0,8)+'01';renderCal();}
-  else if(e.target.id==='calToday')pickDay(today());
+  else if(e.target.id==='calToday')pickDay(calFor==='birthDay'?'':today());
   else if(e.target.id==='calClose')$('cal').close();
   else if(e.target===$('cal')){ // a tap outside the calendar, not on its edge
     const r=$('cal').getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('cal').close();
   }
+});
+$('cal').addEventListener('change',e=>{
+  const id=e.target.id;calDay=`${$('calY').value}-${$('calM').value}-01`;
+  renderCal();$(id).focus();
 });
 $('cal').addEventListener('keydown',e=>{
   const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
@@ -362,7 +374,7 @@ $('noteBack').addEventListener('click',()=>$('noteBox').close());
 $('noteBox').addEventListener('close',()=>{
   const b=document.querySelector(`[data-note=${noteKind}]`);
   if(b)b.innerHTML=noteText(noteKind,$('noteText').value);
-  renderWhenFree(); // in sync.js: shows anything that arrived from the Sheet meanwhile
+  renderWhenFree(); // in sync.js: shows anything that arrived from the database meanwhile
 });
 // Keeps the note above the phone's keyboard.
 function fitNote(){
@@ -380,10 +392,10 @@ $('nav').addEventListener('click',e=>{
   if(cur==='train'&&selN<OLD)selN=null; // so Train never reopens on a session of the previous plan
   cur=b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  ['home','train','muscles','eat','rest','plan','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
+  ['home','train','muscles','eat','rest','plan','profile','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
   renderCurrent();
 });
-function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,eat:renderEat,rest:renderRest,plan:renderPlan,settings:renderSettings})[cur]();}
+function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,eat:renderEat,rest:renderRest,plan:renderPlan,profile:renderProfile,settings:renderSettings})[cur]();}
 
 load();
 renderHome();

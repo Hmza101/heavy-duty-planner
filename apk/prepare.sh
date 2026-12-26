@@ -8,7 +8,7 @@ build="$1"
 # The app's own files. sw.js is left out: an APK does not need it.
 rm -rf www android
 mkdir -p www/icons
-cp index.html style.css muscles.js app.js sync.js manifest.webmanifest www/
+cp index.html style.css muscles.js app.js profile.js sync.js manifest.webmanifest www/
 cp icons/icon.svg www/icons/
 cp -r pictures www/
 
@@ -24,7 +24,7 @@ res=android/app/src/main/res
 rm -rf "$res"/drawable* "$res"/mipmap*
 cp -r apk/res/. "$res/"
 
-# No Android cloud backup: the web app URL and token must stay on the phone.
+# No Android cloud backup: the sign-in must stay on the phone.
 manifest=android/app/src/main/AndroidManifest.xml
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' "$manifest"
 grep -q 'android:allowBackup="false"' "$manifest"
