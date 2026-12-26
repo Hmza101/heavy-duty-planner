@@ -121,7 +121,7 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 7. **New training plan** (done, merged): one full body week from 2026-12-28, then push, pull, legs. Test APKs can be built from a branch.
 8. **Muscle groups tab** (done, merged): one card per muscle group, with its machines, pictures and instructions.
 9. **App feel** (done, merged): no blue tap highlight, smooth animations, and a full-screen page for notes.
-10. **Supabase database** (done): the tables, security rules and checks, run by the owner in Supabase.
-11. **Switch syncing** (done, works on the owner's phone): sign-in instead of the token, and records copied from the phone to Supabase.
-12. **Profile page** (built, waiting for the owner's phone test): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
-13. **Test** (not started): on a test APK, before merging.
+10. **Supabase database** (done, merged): the tables, security rules and checks, run by the owner in Supabase.
+11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
+12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
+13. **Test** (done, everything passed): on a test APK, before merging.
