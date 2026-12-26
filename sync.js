@@ -9,7 +9,7 @@
 // The project URL and public key are typed in by the owner and stored only on this device, with the
 // sign-in pass Supabase gives back. The password is never stored.
 
-const SYNC_KEY='mentzer-planner-sync-v1', CONN_KEY='mentzer-planner-connection-v1';
+const SYNC_KEY='mentzer-planner-sync-v1', CONN_KEY='mentzer-planner-connection-v1', PHOTO_KEY='mentzer-planner-photo-v1';
 const NEVER='1970-01-01T00:00:00.000Z'; // stamp for start dates and protein target until the owner sets them
 const PROJECT=/^https:\/\/[a-z0-9-]+\.supabase\.co$/;
 
@@ -19,9 +19,11 @@ const COLUMNS={
   sessions:{session:'number',week:'number',phase:'number',workout:'text',done:'yesno',done_on:'date',note:'text'},
   sets:{session:'number',exercise:'text',set_number:'number',set_label:'text',weight_kg:'number',reps:'number'},
   food:{id:'text',date:'text',meal:'text',name:'text',kcal:'number',protein_g:'number',deleted:'yesno'},
-  recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'}
+  recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'},
+  profile:{name:'text',birth_date:'date',height_cm:'number',target_weight_kg:'number',has_photo:'yesno'} // one record
 };
-const UNIQUE={settings:['setting'],sessions:['session'],sets:['session','exercise','set_number'],food:['id'],recovery:['date']};
+const UNIQUE={settings:['setting'],sessions:['session'],sets:['session','exercise','set_number'],food:['id'],recovery:['date'],profile:[]};
+const rowKey=table=>['user_id',...UNIQUE[table]];
 
 let known={};    // key -> {table, r: the record, at: when it changed, wait: 1 if the database does not have it yet}
 let conn=null;   // {url, key, email, user, access, refresh, until}
@@ -62,6 +64,9 @@ function recordsOf(state){
     if(f&&f.id)add('food',{id:f.id,date,meal:f.meal,name:f.name,kcal:f.kcal,protein_g:f.protein,deleted:false});
   for(const [date,r] of at(state.recovery))if(isDate(date))
     add('recovery',{date,sleep_hours:r.sleep,water_litres:r.water,soreness:r.sore,body_weight_kg:r.weight,notes:r.notes});
+  const p=state.profile;
+  if(p&&typeof p==='object'&&Object.keys(p).length) // an untouched profile must not overwrite the database's
+    add('profile',{name:String(p.name??'').slice(0,100),birth_date:p.birth,height_cm:p.height,target_weight_kg:p.target,has_photo:!!p.hasPhoto});
   return out;
 }
 // Foods logged before syncing existed have no id. The same food always gets the same one,
@@ -98,10 +103,15 @@ function putRecord(table,r){
     if(!isDate(r.date))return false;
     S.recovery[r.date]={sleep:text(r.sleep_hours),water:text(r.water_litres),sore:text(r.soreness),weight:text(r.body_weight_kg),notes:r.notes};
   }
+  if(table==='profile'){
+    Object.assign(S.profile,{name:r.name,birth:r.birth_date,height:text(r.height_cm),target:text(r.target_weight_kg),hasPhoto:r.has_photo});
+    if(!r.has_photo)S.profile.photo='';
+  }
   return true;
 }
 // A record that is gone from the database goes from the planner too.
 function dropRecord(table,r){
+  if(table==='profile'){S.profile={};photoTodo('');}
   if(table==='recovery')delete S.recovery[r.date];
   if(table==='food')putRecord(table,{...r,deleted:true});
   if(table==='sets')putRecord(table,{...r,weight_kg:null,reps:null});
@@ -132,11 +142,12 @@ function store(){try{localStorage.setItem(SYNC_KEY,JSON.stringify(known));}catch
 // ---------- talking to the database ----------
 const inTurn=job=>queue=queue.then(job,job); // one job at a time
 const PAUSED='If your internet works, the project may be paused: sign in at supabase.com and press Resume project.';
-async function request(to,path,{method='GET',headers,body}={}){
+async function request(to,path,{method='GET',headers,body,file}={}){
   let res, reply=null;
   try{
     res=await fetch(to.url+path,{method,cache:'no-store',signal:AbortSignal.timeout(60000),
-      headers:{apikey:to.key,...(body?{'Content-Type':'application/json'}:{}),...headers},body:body&&JSON.stringify(body)});
+      headers:{apikey:to.key,...(body?{'Content-Type':'application/json'}:{}),...headers},body:file||(body&&JSON.stringify(body))});
+    if(res.ok&&(res.headers.get('Content-Type')||'').startsWith('image/'))return await res.blob();
     const text=await res.text();
     if(text)reply=JSON.parse(text);
   }catch(e){
@@ -148,7 +159,7 @@ async function request(to,path,{method='GET',headers,body}={}){
   const said=reply&&(reply.msg||reply.message||reply.error_description);
   const error=new Error(res.status===540?'The database is paused. Sign in at supabase.com and press Resume project.':
     `The database reported a problem: ${said||'no details'} (code ${res.status})`);
-  error.status=res.status;error.code=reply&&reply.error_code;
+  error.status=res.status;error.code=reply&&(reply.error_code||String(reply.statusCode));
   throw error;
 }
 // Signing in gives a pass that works for about an hour, and a second one that renews it.
@@ -168,8 +179,9 @@ function renew(old){
     }
   });
 }
-async function ask(path,options={}){
-  const go=()=>request(conn,'/rest/v1/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+conn.access}});
+const ask=(path,options)=>signedIn('/rest/v1/'+path,options);
+async function signedIn(path,options={}){
+  const go=()=>request(conn,path,{...options,headers:{...options.headers,Authorization:'Bearer '+conn.access}});
   if(Date.now()>conn.until)await renew(conn.access);
   const used=conn.access;
   try{return await go();}
@@ -184,7 +196,7 @@ async function ask(path,options={}){
 async function readTable(table){
   const rows=[], columns=[...Object.keys(COLUMNS[table]),'updated_at'];
   for(;;){
-    const page=await ask(`${table}?select=${columns}&order=${UNIQUE[table]}&limit=1000&offset=${rows.length}`);
+    const page=await ask(`${table}?select=${columns}&order=${rowKey(table)}&limit=1000&offset=${rows.length}`);
     if(!Array.isArray(page))throw new Error('Wrong kind of answer: the database did not send a list.');
     if(!page.length)return rows;
     rows.push(...page);
@@ -197,6 +209,7 @@ async function pull(){
     const r=clean(table,raw), key=keyOf(table,r), k=known[key], at=new Date(raw.updated_at).toISOString();
     seen.add(key);
     if(k&&k.wait&&k.at!==NEVER&&k.at>=at)continue;            // this phone has something newer to send
+    if(table==='profile'&&(!k||k.at!==at))photoTodo(r.has_photo?'get':''); // it may have a new photo
     if(k&&JSON.stringify(k.r)===JSON.stringify(r)){known[key]={table,r,at};continue;}
     if(putRecord(table,r))known[key]={table,r,at};
     else if(k)k.wait=1;                                       // unusable in the database: put ours back
@@ -219,11 +232,12 @@ function toRow({table,r,at}){
 }
 async function push(){
   let skipped=0;
-  for(const table of Object.keys(COLUMNS)){
+  for(const table of Object.keys(COLUMNS)){ // the profile is last, so a photo that fails never holds up the rest
+    if(table==='profile')await sendPhoto();
     const all=Object.entries(known).filter(([,k])=>k.wait&&k.table===table);
     for(let i=0;i<all.length;i+=200){
       const batch=all.slice(i,i+200);
-      const saved=await ask(`${table}?on_conflict=user_id,${UNIQUE[table]}&select=${UNIQUE[table]}`,
+      const saved=await ask(`${table}?on_conflict=${rowKey(table)}&select=${rowKey(table)}`,
         {method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:batch.map(([,k])=>toRow(k))});
       skipped+=batch.length-saved.length; // the database leaves out the ones it has a newer copy of
       for(const [key,k] of batch)if(known[key]===k)delete k.wait; // unless it changed again meanwhile
@@ -232,6 +246,43 @@ async function push(){
   }
   return skipped;
 }
+// ---------- the photo ----------
+// It is a file in private storage, not a record. What is left to do is kept on the device: 'send' or 'get'.
+// Its changes count as changes to the profile, so the newest one wins there too.
+const photoPath=()=>`/storage/v1/object/profile/${conn.user}/photo.jpg`;
+const photoTodo=v=>v===undefined?localStorage.getItem(PHOTO_KEY)||'':v?localStorage.setItem(PHOTO_KEY,v):localStorage.removeItem(PHOTO_KEY);
+const notThere=e=>e.status===404||e.code==='404';
+function setPhoto(photo){
+  S.profile.photo=photo;S.profile.hasPhoto=!!photo;photoTodo('send');
+  const [key,{r}]=Object.entries(recordsOf(S)).find(([,x])=>x.table==='profile'), k=known[key];
+  mark(key,'profile',r,stamp(k&&k.at)); // swapping one photo for another changes nothing else
+  save();
+}
+async function deletePhoto(){
+  try{await signedIn(photoPath(),{method:'DELETE'});}catch(e){if(!notThere(e))throw e;}
+}
+// Goes before the profile record, so the other devices never look for a photo that is not there yet.
+async function sendPhoto(){
+  if(photoTodo()!=='send')return;
+  const photo=S.profile.photo;
+  if(isPhoto(photo)){
+    const file=new Blob([Uint8Array.from(atob(photo.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/jpeg'});
+    await signedIn(photoPath(),{method:'POST',file,headers:{'Content-Type':'image/jpeg','x-upsert':'true','cache-control':'max-age=0'}});
+  }else await deletePhoto();
+  if(S.profile.photo===photo)photoTodo(''); // unless it changed again meanwhile
+}
+async function getPhoto(){
+  if(photoTodo()!=='get')return;
+  let photo='';
+  try{
+    const file=await signedIn(photoPath().replace('/object/','/object/authenticated/')+'?v='+Date.now());
+    photo=await new Promise((done,failed)=>{const f=new FileReader();f.onload=()=>done(f.result);f.onerror=()=>failed(f.error);f.readAsDataURL(file);});
+  }catch(e){if(!notThere(e))throw e;}
+  if(photoTodo()!=='get')return; // a new one was chosen meanwhile
+  S.profile.photo=isPhoto(photo)?photo:'';photoTodo('');
+  try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  renderLater=true;renderWhenFree();
+}
 function sync(readFirst){
   return inTurn(async()=>{
     clearTimeout(retryTimer);
@@ -239,6 +290,7 @@ function sync(readFirst){
       try{
         if(readFirst)await pull();
         if(await push())await pull(); // the database had something newer
+        await getPhoto();
         problem='';
       }catch(e){
         problem=e.message;
@@ -320,7 +372,10 @@ $('tab-settings').addEventListener('submit',async e=>{
     const t=await request({url,key},'/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
     await inTurn(()=>{
       // A different database or account may be empty: send it everything rather than emptying the planner.
-      if(!conn||conn.url!==url||conn.user!==t.user.id)Object.values(known).forEach(k=>{k.wait=1;});
+      if(!conn||conn.url!==url||conn.user!==t.user.id){
+        Object.values(known).forEach(k=>{k.wait=1;});
+        if(S.profile.photo)photoTodo('send');
+      }
       conn={url,key,email,...passes(t)};store();
       localStorage.setItem(CONN_KEY,JSON.stringify(conn));
     });
@@ -338,21 +393,24 @@ $('tab-settings').addEventListener('submit',async e=>{
 // ---------- import and reset ----------
 function importBackup(backup){
   giveIds(backup.food);
+  const p=Object.keys(Object(backup.profile)).length?backup.profile:null; // an empty one changes nothing
+  if(p)p.hasPhoto=isPhoto(p.photo);
   const records=recordsOf(backup);
   if(!Object.keys(records).length)throw new Error('empty');
   if(!conn){S=blank();known={};} // no database to merge with: the backup replaces what is here
   for(const [key,{table,r}] of Object.entries(records))
     if(putRecord(table,r))mark(key,table,r,stamp(known[key]&&known[key].at));
+  if(p)setPhoto(p.hasPhoto?p.photo:'');
   selN=null;save();
 }
 async function resetAll(){
   if(conn&&!navigator.onLine)return alert('You are offline. Connect to the internet to reset, so your phone and database are wiped together. Nothing was deleted.');
-  if(!confirm(conn?'Delete all sessions, food and recovery data, here and in your database? This cannot be undone.':'Delete all sessions, food and recovery data?'))return;
+  if(!confirm(conn?'Delete all sessions, food, recovery and profile data, here and in your database? This cannot be undone.':'Delete all sessions, food, recovery and profile data?'))return;
   const button=$('reset');button.disabled=true;
   await inTurn(async()=>{
-    try{if(conn)for(const table of Object.keys(COLUMNS))await ask(`${table}?user_id=eq.${conn.user}`,{method:'DELETE'});}
+    try{if(conn)await deletePhoto();if(conn)for(const table of Object.keys(COLUMNS))await ask(`${table}?user_id=eq.${conn.user}`,{method:'DELETE'});}
     catch(e){return alert(e.message+' The reset did not finish. Some records may already be deleted from the database. Press Reset again to finish.');}
-    S=blank();known={};selN=null;save();
+    S=blank();known={};photoTodo('');selN=null;save();
   });
   button.disabled=false;
   if(cur!=='settings')renderCurrent();

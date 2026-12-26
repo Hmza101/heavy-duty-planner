@@ -59,6 +59,9 @@ details[open] summary{margin-bottom:10px}
 .pics b{color:var(--text)}
 .pics>b{grid-column:1/-1}
 nav svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* The photo on Profile, or an outline of a person. */
+.face{flex:none;width:96px;height:96px;border-radius:50%;background:var(--bg);border:1px solid var(--line);object-fit:cover}
+.face svg{display:block;margin:20px auto;width:54px;height:54px;fill:none;stroke:var(--mute);stroke-width:1.5;stroke-linecap:round}
 /* The calendar, and the button that opens it. */
 button.date{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
 #cal{width:340px;max-width:calc(100vw - 24px);padding:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px}
@@ -68,6 +71,7 @@ button.date{background:var(--bg);color:var(--text);border:1px solid var(--line);
 #calDays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:10px 0;text-align:center}
 #calDays small{padding:6px 0}
 #calDays button{height:42px;padding:0;background:none;color:var(--text);border:1px solid transparent;border-radius:8px;font:inherit;cursor:pointer}
+#calDays button:disabled{opacity:.3;pointer-events:none}
 #calDays button:hover{background:var(--line)}
 #calDays button.now{border-color:var(--acc)}
 #calDays button.on{background:var(--acc);color:#fff}
