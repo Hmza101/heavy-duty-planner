@@ -116,4 +116,4 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 6. **Test** (done, everything passed): on the APK, a short checklist for the owner's phone.
 7. **New training plan** (done, merged): one full body week from 2026-12-28, then push, pull, legs. Test APKs can be built from a branch.
 8. **Muscle groups tab** (done, merged): one card per muscle group, with its machines, pictures and instructions.
-9. **App feel** (built, waiting for the owner to test the APK): no blue tap highlight, smooth animations, and a full-screen page for notes.
+9. **App feel** (done, merged): no blue tap highlight, smooth animations, and a full-screen page for notes.
