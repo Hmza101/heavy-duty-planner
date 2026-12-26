@@ -9,7 +9,7 @@
 // The web app URL and token are typed in by the owner and stored only on this device.
 
 const SYNC_KEY='mentzer-planner-sync-v1', CONN_KEY='mentzer-planner-connection-v1';
-const NEVER='1970-01-01T00:00:00.000Z'; // stamp for start date and protein target until the owner sets them
+const NEVER='1970-01-01T00:00:00.000Z'; // stamp for start dates and protein target until the owner sets them
 const WEB_APP=/^https:\/\/script\.google\.com\/(a\/)?macros\/([\w.-]+\/)?s\/[\w-]+\/exec$/;
 
 // The columns of each Sheet tab, in the same terms as apps-script/Code.gs.
@@ -47,6 +47,7 @@ function recordsOf(state){
   const out={}, add=(table,raw)=>{const r=clean(table,raw);out[keyOf(table,r)]={table,r};};
   const at=(o)=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object');
   if(isDate(state.start))add('settings',{setting:'start_date',value:state.start});
+  if(isDate(state.planStart))add('settings',{setting:'plan_start_date',value:state.planStart});
   if(Number.isFinite(+state.protein))add('settings',{setting:'protein_target_g',value:+state.protein});
   for(const [key,s] of at(state.sessions)){
     const it=schedule()[key];if(!it)continue;
@@ -73,6 +74,7 @@ function putRecord(table,r){
   const text=v=>v==null?'':String(v);
   if(table==='settings'){
     if(r.setting==='start_date'&&isDate(r.value)){if(S.start!==r.value){S.start=r.value;selN=null;}return true;}
+    if(r.setting==='plan_start_date'&&isDate(r.value)){if(S.planStart!==r.value){S.planStart=r.value;selN=null;}return true;}
     if(r.setting==='protein_target_g'&&r.value!==''&&+r.value>=0){S.protein=+r.value;return true;}
     return false;
   }
@@ -128,13 +130,23 @@ function store(){try{localStorage.setItem(SYNC_KEY,JSON.stringify(known));}catch
 
 // ---------- talking to the Sheet ----------
 const inTurn=job=>queue=queue.then(job,job); // one job at a time
+// Says which problem stopped a request. res is the answer, if one came that the app may read.
+async function whyFailed(e,res){
+  if(e.name==='TimeoutError')return 'Too slow: the Sheet did not answer within 60 seconds. It will be tried again.';
+  if(e.name==='SyntaxError')return `Wrong kind of answer: something replied (code ${res.status}), but not the planner's script. Check the web app URL.`;
+  // The browser hides why a request failed. A plain visit, whose answer it also hides, shows if Google can be reached at all.
+  try{await fetch(conn.url,{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(15000)});}
+  catch(_){return `No connection: could not reach Google. Check your internet. (${e.message})`;}
+  return `Blocked answer: Google was reached, but the app was not allowed to read the reply. Usually this is a Google sign-in page, a wrong web app URL or a script that crashed. Check that the web app allows access to "Anyone", not "Anyone with Google account". (${e.message})`;
+}
 async function ask(action,extra){
-  let reply;
+  let reply, res;
   try{
     // Sent as plain text on purpose: Apps Script cannot answer the browser's permission check for JSON.
-    const res=await fetch(conn.url,{method:'POST',body:JSON.stringify({token:conn.token,action,...extra}),signal:AbortSignal.timeout(60000)});
+    res=await fetch(conn.url,{method:'POST',body:JSON.stringify({token:conn.token,action,...extra}),signal:AbortSignal.timeout(60000)});
     reply=await res.json();
-  }catch(e){throw new Error('Could not reach the Sheet. Check your internet and the web app URL, and that the web app allows access to "Anyone".');}
+    if(!reply||typeof reply!=='object')throw new SyntaxError('not a reply');
+  }catch(e){throw new Error(await whyFailed(e,res));}
   if(reply.ok)return reply;
   throw new Error({bad_token:'The Sheet refused the token. Check it in Settings.',busy:'The Sheet is busy. It will be tried again.'}[reply.error]||'The Sheet reported a problem: '+(reply.message||reply.error));
 }
@@ -150,7 +162,7 @@ async function pull(){
     else if(k)k.wait=1;                                       // unusable in the Sheet: put ours back
   }
   for(const [key,k] of Object.entries(known))if(!k.wait&&!seen.has(key)){
-    if(k.table==='settings'){k.wait=1;continue;}               // the planner always needs these two
+    if(k.table==='settings'){k.wait=1;continue;}               // the planner always needs these
     delete known[key];dropRecord(k.table,k.r);
   }
   store();
