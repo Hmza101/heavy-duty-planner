@@ -82,7 +82,7 @@ Two more keys belong to `sync.js`: `mentzer-planner-sync-v1` (the last known cop
 - The newest change to each record wins. The first start dates and protein target are defaults with a 1970 stamp, so a new install never overwrites the Sheet's.
 - Records missing from the Sheet are removed from the phone, unless they are still waiting to be sent. Connecting to a different URL sends everything instead.
 - Import merges the backup into the phone and Sheet. Reset wipes both and is blocked offline.
-- Syncing is silent: no pop-ups. The header label shows Synced, "N waiting", Failed or Not connected. Tapping it syncs now, and explains a failure.
+- Syncing is silent: no pop-ups. The header label shows Synced, "N waiting", Failed or Not connected. Tapping it syncs now, and explains a failure: no connection, too slow, wrong kind of answer, blocked answer, or what the script reported.
 
 ## Google Sheet
 

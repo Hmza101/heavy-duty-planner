@@ -130,13 +130,23 @@ function store(){try{localStorage.setItem(SYNC_KEY,JSON.stringify(known));}catch
 
 // ---------- talking to the Sheet ----------
 const inTurn=job=>queue=queue.then(job,job); // one job at a time
+// Says which problem stopped a request. res is the answer, if one came that the app may read.
+async function whyFailed(e,res){
+  if(e.name==='TimeoutError')return 'Too slow: the Sheet did not answer within 60 seconds. It will be tried again.';
+  if(e.name==='SyntaxError')return `Wrong kind of answer: something replied (code ${res.status}), but not the planner's script. Check the web app URL.`;
+  // The browser hides why a request failed. A plain visit, whose answer it also hides, shows if Google can be reached at all.
+  try{await fetch(conn.url,{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(15000)});}
+  catch(_){return `No connection: could not reach Google. Check your internet. (${e.message})`;}
+  return `Blocked answer: Google was reached, but the app was not allowed to read the reply. Usually this is a Google sign-in page, a wrong web app URL or a script that crashed. Check that the web app allows access to "Anyone", not "Anyone with Google account". (${e.message})`;
+}
 async function ask(action,extra){
-  let reply;
+  let reply, res;
   try{
     // Sent as plain text on purpose: Apps Script cannot answer the browser's permission check for JSON.
-    const res=await fetch(conn.url,{method:'POST',body:JSON.stringify({token:conn.token,action,...extra}),signal:AbortSignal.timeout(60000)});
+    res=await fetch(conn.url,{method:'POST',body:JSON.stringify({token:conn.token,action,...extra}),signal:AbortSignal.timeout(60000)});
     reply=await res.json();
-  }catch(e){throw new Error('Could not reach the Sheet. Check your internet and the web app URL, and that the web app allows access to "Anyone".');}
+    if(!reply||typeof reply!=='object')throw new SyntaxError('not a reply');
+  }catch(e){throw new Error(await whyFailed(e,res));}
   if(reply.ok)return reply;
   throw new Error({bad_token:'The Sheet refused the token. Check it in Settings.',busy:'The Sheet is busy. It will be tried again.'}[reply.error]||'The Sheet reported a problem: '+(reply.message||reply.error));
 }
