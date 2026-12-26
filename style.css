@@ -1,5 +1,5 @@
 :root{--bg:#0f1115;--card:#1a1d24;--line:#2a2f3a;--text:#e8eaf0;--mute:#8b93a7;--acc:#f0583a;--ok:#3fb67a;--warn:#e0a53a}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent} /* no blue flash on tap */
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
 header{display:flex;gap:12px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
 header button{flex:none}
@@ -7,8 +7,6 @@ h1{font-size:20px;margin:0;flex:1;min-width:0}
 /* The menu slides in from the left. */
 #menu{position:fixed;inset:0 auto 0 0;width:240px;max-width:80vw;height:100%;max-height:none;margin:0;padding:0;background:var(--card);color:var(--text);border:0;border-right:1px solid var(--line)}
 #menu::backdrop{background:rgba(0,0,0,.6)}
-@media(prefers-reduced-motion:no-preference){#menu[open]{animation:slide .18s ease-out}}
-@keyframes slide{from{transform:translateX(-100%)}}
 nav{display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:16px;min-height:100%} /* entries sit at the bottom */
 nav button{display:flex;align-items:center;gap:12px;text-align:left;background:none;border:1px solid var(--line);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
 nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -81,3 +79,45 @@ button.go .grid{margin-top:10px}
 @media(hover:hover){.go:hover{border-color:var(--mute)}}
 /* The up and down arrows in number boxes, in the app's colours. Phones do not show them. */
 input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;width:22px;height:26px;margin:-3px -3px -3px 4px;border-radius:5px;cursor:pointer;background:var(--line) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26' fill='none' stroke='%23e8eaf0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 9.5 11 6l3.5 3.5M7.5 16.5 11 20l3.5-3.5'/%3E%3C/svg%3E") center/100% 100%}
+/* A note: its start on the page, and the full-screen page it opens. */
+button.note{display:block;width:100%;min-height:60px;padding:10px 12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;font:inherit;text-align:left;cursor:pointer}
+.note span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+#noteBox{position:fixed;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
+#noteBox[open]{display:flex;flex-direction:column}
+.noteHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.noteHead button{width:42px;height:42px;font-size:20px;line-height:1}
+#noteText{flex:1;min-height:0;width:100%;padding:16px;border:0;border-radius:0;outline:0;resize:none;font-size:17px;line-height:1.5}
+/* Movement. All of it is off when the phone is set to remove animations. Older phones skip what they do not know. */
+@media(prefers-reduced-motion:no-preference){
+  /* Buttons and cards shrink a little while pressed. */
+  button,label.g,.go,summary,tr[data-go]{transition:transform .12s ease-out}
+  button:active,label.g:active,summary:active{transform:scale(.96)}
+  .go:active,button.note:active,tr[data-go]:active{transform:scale(.98)}
+  .go button:active{transform:none} /* its card already shrinks */
+  /* A page fades in and rises when it is shown. */
+  main>section{animation:page .2s ease-out}
+  @keyframes page{from{opacity:0;transform:translateY(10px)}}
+  /* The menu, calendar and note open and close. */
+  dialog,dialog::backdrop{transition:opacity .18s ease-out,transform .18s ease-out,display .18s allow-discrete,overlay .18s allow-discrete}
+  dialog:not([open]){pointer-events:none} /* a closing one never catches a tap */
+  dialog::backdrop{opacity:0}
+  dialog[open]::backdrop{opacity:1}
+  #menu{transform:translateX(-100%)}
+  #cal{opacity:0;transform:scale(.94)}
+  #noteBox{opacity:0;transform:translateY(10px)}
+  #menu[open],#cal[open],#noteBox[open]{opacity:1;transform:none}
+  @starting-style{
+    dialog[open]::backdrop{opacity:0}
+    #menu[open]{transform:translateX(-100%)}
+    #cal[open]{opacity:0;transform:scale(.94)}
+    #noteBox[open]{opacity:0;transform:translateY(10px)}
+  }
+  /* Folding cards. */
+  :root{interpolate-size:allow-keywords}
+  details::details-content{height:0;overflow:clip;transition:height .22s ease-out,content-visibility .22s allow-discrete}
+  details[open]::details-content{height:auto}
+  summary{transition:transform .12s ease-out,margin .22s ease-out}
+  .fold>summary::after{transition:transform .22s ease-out}
+  /* Progress bars. */
+  .bar div{transition:width .5s ease-out}
+}

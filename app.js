@@ -67,13 +67,21 @@ function foodTotals(date){
   const list=S.food[date]||[], sum=k=>list.reduce((a,x)=>a+(+x[k]||0),0), tp=sum('protein');
   return {tk:sum('kcal'),tp,pct:Math.min(100,Math.round(tp/(S.protein||1)*100))};
 }
+// Pages are redrawn from scratch, so each bar is drawn at its last length and then glides to the new one.
+const barAt={};
+const bar=(id,p)=>`<div class="bar"><div data-bar="${id}" data-to="${p}" style="width:${barAt[id]||0}%"></div></div>`;
+function moveBars(){
+  document.querySelectorAll('main section:not(.hidden) [data-bar]').forEach(b=>{
+    b.offsetWidth; // makes the browser draw the old length first
+    b.style.width=(barAt[b.dataset.bar]=b.dataset.to)+'%';
+  });
+}
 function renderHome(){
   const t=today(), total=currentPlan().length, done=doneCount(), next=nextSession();
   const day=diffDays(S.planStart,t), week=Math.min(12,Math.floor(day/7)+1);
   const {tk,tp,pct}=foodTotals(t), avg=avgSleep(), last=lastTrained();
   const weighed=Object.keys(S.recovery).filter(d=>S.recovery[d]&&S.recovery[d].weight).sort().pop();
   const when=next&&(next.date===t?'Today':next.date===addDays(t,1)?'Tomorrow':showDate(next.date,{weekday:'long',day:'numeric',month:'short'}));
-  const bar=p=>`<div class="bar"><div style="width:${p}%"></div></div>`;
   $('tab-home').innerHTML=`
   <div class="card go" data-open="${next?'train':'plan'}">
     <small>Next session</small>
@@ -86,7 +94,7 @@ function renderHome(){
   <button class="card go" data-open="plan">
     <small>Programme progress</small>
     <div class="grid">
-      <div class="stat"><small>Sessions done</small><b>${done} / ${total}</b>${bar(done/total*100)}</div>
+      <div class="stat"><small>Sessions done</small><b>${done} / ${total}</b>${bar('sessions',done/total*100)}</div>
       <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.planStart,{day:'numeric',month:'short'}):week+' / 12'}</b></div>
     </div>
   </button>
@@ -94,7 +102,7 @@ function renderHome(){
     <small>Today's food</small>
     <div class="grid">
       <div class="stat"><small>Calories</small><b>${tk}</b></div>
-      <div class="stat"><small>Protein</small><b>${tp} / ${S.protein} g</b>${bar(pct)}</div>
+      <div class="stat"><small>Protein</small><b>${tp} / ${S.protein} g</b>${bar('protein',pct)}</div>
     </div>
   </button>
   <button class="card go" data-open="rest">
@@ -105,6 +113,7 @@ function renderHome(){
       <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b></div>
     </div>
   </button>`;
+  moveBars();
 }
 $('tab-home').addEventListener('click',e=>{
   const card=e.target.closest('[data-open]');if(!card)return;
@@ -155,14 +164,13 @@ function renderTrain(){
   <div class="card">
     <p class="muted" style="margin-top:0">${rx}</p>
     ${body}
-    <div style="margin-top:12px"><textarea id="note" placeholder="How did it feel? Notes" style="width:100%;min-height:60px">${esc(s.note||'')}</textarea></div>
+    <div style="margin-top:12px">${noteButton('train',s.note)}</div>
     <div class="row" style="margin-top:12px"><button class="p" id="doneBtn">${s.done?'Mark as not done':'Save and mark session done'}</button></div>
   </div>`;
 }
 $('tab-train').addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();}
-  if(el.id==='note'){sess(selN).note=el.value;save();}
 });
 $('tab-train').addEventListener('change',e=>{if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}});
 $('tab-train').addEventListener('click',e=>{
@@ -181,7 +189,7 @@ function renderEat(){
   <div class="card"><div class="grid">
     <div class="stat"><small>Calories logged</small><b>${tk}</b></div>
     <div class="stat"><small>Protein logged</small><b>${tp} g</b></div>
-    <div class="stat"><small>Protein vs your target</small><b>${pct}%</b><div class="bar"><div style="width:${pct}%"></div></div></div>
+    <div class="stat"><small>Protein vs your target</small><b>${pct}%</b>${bar('protein',pct)}</div>
   </div></div>
   <div class="card row">
     <select id="meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
@@ -191,6 +199,7 @@ function renderEat(){
     <button class="p" id="addFood">Add</button>
   </div>
   <div class="card">${list.length?`<table>${list.map((x,i)=>`<tr><td>${esc(x.meal)}</td><td>${esc(x.name)}</td><td>${x.kcal||0} kcal</td><td>${x.protein||0} g protein</td><td><button class="g" data-del="${i}">✕</button></td></tr>`).join('')}</table>`:'<span class="muted">Nothing logged for this day yet.</span>'}</div>`;
+  moveBars();
 }
 $('tab-eat').addEventListener('change',e=>{
   if(e.target.id==='eatDay'){eatDate=e.target.value||today();renderEat();}
@@ -219,7 +228,7 @@ function renderRest(){
     <label class="stat"><small>Soreness (0 = none, 5 = severe)</small><input type="number" min="0" max="5" data-r="sore" value="${esc(r.sore??'')}" style="width:100%"></label>
     <label class="stat"><small>Body weight (kg)</small><input type="number" step="0.1" min="0" data-r="weight" value="${esc(r.weight??'')}" style="width:100%"></label>
   </div>
-  <div style="margin-top:12px"><textarea data-r="notes" placeholder="Notes (joints, energy, mood, injuries)" style="width:100%;min-height:60px">${esc(r.notes||'')}</textarea></div>
+  <div style="margin-top:12px">${noteButton('rest',r.notes)}</div>
   </div>
   <div class="card"><div class="grid">
     <div class="stat"><small>Days since last completed session</small><b>${since??'–'}</b></div>
@@ -330,6 +339,38 @@ $('cal').addEventListener('keydown',e=>{
   e.preventDefault();calDay=addDays(e.target.dataset.day,step);renderCal(true);
 });
 
+// ---------- notes ----------
+// The page shows the start of the note. Tapping it opens the note on its own screen, which saves as you type.
+const NOTE_HINT={train:'How did it feel? Notes',rest:'Notes (joints, energy, mood, injuries)'};
+const noteText=(kind,text)=>text?`<span>${esc(text)}</span>`:`<span class="muted">${NOTE_HINT[kind]}</span>`;
+const noteButton=(kind,text)=>`<button type="button" class="note" data-note="${kind}">${noteText(kind,text)}</button>`;
+let noteKind, noteFor; // 'train' or 'rest', and the session number or date the open note belongs to
+document.querySelector('main').addEventListener('click',e=>{
+  const b=e.target.closest('[data-note]');if(!b)return;
+  noteKind=b.dataset.note;noteFor=noteKind==='train'?selN:restDate;
+  const box=$('noteText'), r=(noteKind==='train'?S.sessions:S.recovery)[noteFor]||{};
+  box.value=(noteKind==='train'?r.note:r.notes)||'';box.placeholder=NOTE_HINT[noteKind];
+  fitNote();$('noteBox').showModal();
+  box.focus();box.setSelectionRange(box.value.length,box.value.length);
+});
+$('noteText').addEventListener('input',e=>{
+  if(noteKind==='train')sess(noteFor).note=e.target.value;
+  else (S.recovery[noteFor]=S.recovery[noteFor]||{}).notes=e.target.value;
+  save();
+});
+$('noteBack').addEventListener('click',()=>$('noteBox').close());
+$('noteBox').addEventListener('close',()=>{
+  const b=document.querySelector(`[data-note=${noteKind}]`);
+  if(b)b.innerHTML=noteText(noteKind,$('noteText').value);
+  renderWhenFree(); // in sync.js: shows anything that arrived from the Sheet meanwhile
+});
+// Keeps the note above the phone's keyboard.
+function fitNote(){
+  const v=window.visualViewport;if(!v)return;
+  $('noteBox').style.height=v.height+'px';$('noteBox').style.top=v.offsetTop+'px';
+}
+if(window.visualViewport)for(const e of ['resize','scroll'])visualViewport.addEventListener(e,()=>{if($('noteBox').open)fitNote();});
+
 // ---------- nav ----------
 $('menuBtn').addEventListener('click',()=>$('menu').showModal());
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close();}); // a tap outside the panel
@@ -350,7 +391,7 @@ renderHome();
 // ---------- installed app ----------
 // sw.js keeps a copy of the website on the device, so it opens with no internet. The APK has its files built in.
 if(!IN_APK&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
-// The phone's Back button: close the menu or calendar, then go to the Dashboard, then leave the app.
+// The phone's Back button: close the menu, calendar or note, then go to the Dashboard, then leave the app.
 if(IN_APK){
   const phone=Capacitor.registerPlugin('App');
   phone.addListener('backButton',()=>{

@@ -35,7 +35,9 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme: one fu
 
 Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderMuscles` is in `muscles.js` and `renderSettings` in `sync.js`) that redraws it from the saved data.
 
-The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`.
+The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`. Notes are written on a full-screen page (`#noteBox`) that opens from `noteButton()` and saves as you type.
+
+Movement is all in one block at the end of `style.css` (the owner's choices): buttons and cards shrink when pressed, pages fade and rise, and the menu, calendar, notes, folding cards and progress bars move smoothly. It is off when the phone is set to remove animations.
 
 ## Android app
 
@@ -46,7 +48,7 @@ The Dashboard (`home`) is the first page. Its cards open the page they are about
 - The signing key is the owner's. It is in the repo secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, with the owner's own copy outside this folder. Never commit it or ask for the password.
 - Android cloud backup is off, so the web app URL and token stay on the phone.
 - `IN_APK` in `app.js` is true inside the app. There, Export backup is hidden (the owner's choice) and the service worker is not used.
-- The phone's Back button closes an open menu or calendar, then goes to the Dashboard, then leaves the app (the owner's choice).
+- The phone's Back button closes an open menu, calendar or note, then goes to the Dashboard, then leaves the app (the owner's choice).
 - The app's storage is separate from the website's. Both sync with the same Sheet.
 
 ## Publishing a new version of the website
@@ -111,7 +113,7 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 3. **Connect the app, with offline logging** (done): a settings screen for the web app URL and token, stored only on the device. Queue changes offline, sync when online, and show synced, waiting or failed.
 4. **Installable** (done): manifest, icon, service worker, GitHub Pages, and Android install steps. The app is called "Heavy Duty" under its icon. The owner also asked for the Dashboard, the calendar and the menu icons here.
 5. **Android app** (done): a real APK instead of the home-screen website. Capacitor, built in the cloud by GitHub Actions, signed with the owner's key, downloaded from Releases.
-6. **Test** (checklist given, waiting for the owner's results): on the APK, a short checklist for the owner's phone.
+6. **Test** (done, everything passed): on the APK, a short checklist for the owner's phone.
 7. **New training plan** (done, merged): one full body week from 2026-12-28, then push, pull, legs. Test APKs can be built from a branch.
-8. **Muscle groups tab** (built, waiting for the owner to test the APK): one card per muscle group, with its machines, pictures and instructions.
-9. **App feel** (next, ask the owner's choices first): no blue tap highlight, smooth animations, and a notes field that feels like a mobile app's.
+8. **Muscle groups tab** (done, merged): one card per muscle group, with its machines, pictures and instructions.
+9. **App feel** (done, merged): no blue tap highlight, smooth animations, and a full-screen page for notes.
