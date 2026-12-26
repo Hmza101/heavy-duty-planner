@@ -1,7 +1,7 @@
 const KEY='mentzer-planner-v1';
 const FULL_A=['Leg Press','Incline Dumbbell Press','Lat Pulldown','Seated Dumbbell Shoulder Press','Leg Curl','Dumbbell Curl','Triceps Pushdown'];
 const FULL_B=['Hack Squat (or Goblet Squat)','Flat Machine Chest Press','Seated Cable Row','Dumbbell Lateral Raise','Leg Extension','Hammer Curl','Overhead Triceps Extension'];
-// The key is what the Sheet's workout column says.
+// The key is what the database's workout column says.
 const WORKOUTS={
   A:{name:'Workout A',ex:FULL_A},
   B:{name:'Workout B',ex:FULL_B},
@@ -30,7 +30,7 @@ const blank=()=>({start:today(),planStart:today()>PLAN_START?today():PLAN_START,
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
   S.planStart=S.planStart||PLAN_START;S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
-  trackChanges();} // in sync.js: queues whatever changed for the Sheet
+  trackChanges();} // in sync.js: queues whatever changed for the database
 function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.sessions[n].sets=S.sessions[n].sets||{};return S.sessions[n];}
 
 // Both plans: 12 weeks, 3 sessions a week on days 0, 2, 4 of each week (a rest day between each).
@@ -362,7 +362,7 @@ $('noteBack').addEventListener('click',()=>$('noteBox').close());
 $('noteBox').addEventListener('close',()=>{
   const b=document.querySelector(`[data-note=${noteKind}]`);
   if(b)b.innerHTML=noteText(noteKind,$('noteText').value);
-  renderWhenFree(); // in sync.js: shows anything that arrived from the Sheet meanwhile
+  renderWhenFree(); // in sync.js: shows anything that arrived from the database meanwhile
 });
 // Keeps the note above the phone's keyboard.
 function fitNote(){

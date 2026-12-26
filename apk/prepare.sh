@@ -24,7 +24,7 @@ res=android/app/src/main/res
 rm -rf "$res"/drawable* "$res"/mipmap*
 cp -r apk/res/. "$res/"
 
-# No Android cloud backup: the web app URL and token must stay on the phone.
+# No Android cloud backup: the sign-in must stay on the phone.
 manifest=android/app/src/main/AndroidManifest.xml
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' "$manifest"
 grep -q 'android:allowBackup="false"' "$manifest"

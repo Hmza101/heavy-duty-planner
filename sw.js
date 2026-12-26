@@ -4,7 +4,7 @@
 // Change VERSION every time any file in FILES changes. That is how phones notice an update:
 // the new files download in the background and are used after the app is fully closed and reopened.
 
-const VERSION='7';
+const VERSION='8';
 const PREFIX='heavy-duty-planner-', CACHE=PREFIX+VERSION;
 const PICTURES=['pec-deck','incline-machine-press','flat-machine-chest-press','incline-dumbbell-press','straight-arm-pulldown','lat-pulldown','seated-cable-row','dumbbell-lateral-raise','seated-dumbbell-shoulder-press','reverse-pec-deck','dumbbell-curl','hammer-curl','triceps-pushdown','overhead-triceps-extension','leg-extension','leg-press','hack-squat','goblet-squat','lying-leg-curl','standing-calf-raise','cable-crunch'];
 const FILES=['./','index.html','style.css','muscles.js','app.js','sync.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
@@ -19,7 +19,7 @@ self.addEventListener('activate',e=>e.waitUntil(
   caches.keys().then(names=>Promise.all(names.filter(n=>n.startsWith(PREFIX)&&n!==CACHE).map(n=>caches.delete(n))))
 ));
 self.addEventListener('fetch',e=>{
-  // Anything that is not one of the app's files, such as the Google Sheet, goes straight to the internet.
+  // Anything that is not one of the app's files, such as the database, goes straight to the internet.
   if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
   e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true})).then(hit=>hit||fetch(e.request)));
 });
