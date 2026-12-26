@@ -4,9 +4,11 @@
 // Change VERSION every time any file in FILES changes. That is how phones notice an update:
 // the new files download in the background and are used after the app is fully closed and reopened.
 
-const VERSION='5';
+const VERSION='6';
 const PREFIX='heavy-duty-planner-', CACHE=PREFIX+VERSION;
-const FILES=['./','index.html','style.css','app.js','sync.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
+const PICTURES=['pec-deck','incline-machine-press','flat-machine-chest-press','incline-dumbbell-press','straight-arm-pulldown','lat-pulldown','seated-cable-row','dumbbell-lateral-raise','seated-dumbbell-shoulder-press','reverse-pec-deck','dumbbell-curl','hammer-curl','triceps-pushdown','overhead-triceps-extension','leg-extension','leg-press','hack-squat','goblet-squat','lying-leg-curl','standing-calf-raise','cable-crunch'];
+const FILES=['./','index.html','style.css','muscles.js','app.js','sync.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
+  ...PICTURES.flatMap(p=>[`pictures/${p}-start.svg`,`pictures/${p}-finish.svg`])];
 
 // All or nothing: if one file fails to download, the phone stays on the version it has.
 self.addEventListener('install',e=>e.waitUntil(
