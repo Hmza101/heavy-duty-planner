@@ -8,8 +8,9 @@ build="$1"
 # The app's own files. sw.js is left out: an APK does not need it.
 rm -rf www android
 mkdir -p www/icons
-cp index.html style.css app.js sync.js manifest.webmanifest www/
+cp index.html style.css muscles.js app.js sync.js manifest.webmanifest www/
 cp icons/icon.svg www/icons/
+if [ -d pictures ]; then cp -r pictures www/; fi
 
 # Capacitor's own script, loaded first. app.js uses it for the phone's Back button.
 cp node_modules/@capacitor/core/dist/capacitor.js www/

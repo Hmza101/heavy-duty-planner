@@ -22,6 +22,7 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme: one fu
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
 - `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
+- `muscles.js`: the Muscle groups page: each group's machines, instructions and picture file names. Loaded before `app.js`. Pictures go in `pictures/`
 - `sync.js`: the Settings screen, the queue of changes, and syncing with the Sheet. Loaded after `app.js`
 - `manifest.webmanifest`: the installed app's name, colours and icons
 - `sw.js`: the service worker. Keeps a copy of the app's files on the phone so it opens offline
@@ -31,7 +32,7 @@ A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme: one fu
 - `.github/workflows/build-apk.yml`: the build itself
 - `apps-script/Code.gs`: the backend. The owner pastes it into the Sheet's Apps Script editor, so changes here only go live after they paste it again and deploy a new version
 
-Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderSettings` is in `sync.js`) that redraws it from the saved data.
+Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderMuscles` is in `muscles.js` and `renderSettings` in `sync.js`) that redraws it from the saved data.
 
 The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`.
 
@@ -110,6 +111,6 @@ One tab per kind of record, with the headings in row 1. `TABLES` at the top of `
 4. **Installable** (done): manifest, icon, service worker, GitHub Pages, and Android install steps. The app is called "Heavy Duty" under its icon. The owner also asked for the Dashboard, the calendar and the menu icons here.
 5. **Android app** (done): a real APK instead of the home-screen website. Capacitor, built in the cloud by GitHub Actions, signed with the owner's key, downloaded from Releases.
 6. **Test** (checklist given, waiting for the owner's results): on the APK, a short checklist for the owner's phone.
-7. **New training plan** (built, waiting for the owner to test the APK): one full body week from 2026-12-28, then push, pull, legs. Test APKs can be built from a branch.
-8. **Muscle groups tab** (next, ask the owner's choices first): one card per muscle group, with its machines, pictures and instructions.
-9. **App feel** (after that, ask the owner's choices first): no blue tap highlight, smooth animations, and a notes field that feels like a mobile app's.
+7. **New training plan** (done, merged): one full body week from 2026-12-28, then push, pull, legs. Test APKs can be built from a branch.
+8. **Muscle groups tab** (built, waiting for the owner to test and to choose pictures): one card per muscle group, with its machines, pictures and instructions. The picture spaces are empty until the owner finds pictures.
+9. **App feel** (next, ask the owner's choices first): no blue tap highlight, smooth animations, and a notes field that feels like a mobile app's.

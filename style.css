@@ -46,6 +46,19 @@ button.tag{background:none;font:inherit;font-size:12px;cursor:pointer}
 small{color:var(--mute)}
 summary{cursor:pointer}
 details[open] summary{margin-bottom:10px}
+/* Muscle groups: cards and machines that unfold. */
+.fold>summary{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 0 auto;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.fold[open]>summary::after{transform:rotate(45deg)}
+.card.fold{padding:6px 16px}
+.ex.fold{padding:0}
+.fold li{margin-bottom:4px}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pics figure{margin:0;text-align:center}
+.pics div{display:grid;place-items:center;aspect-ratio:1;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;color:var(--mute);font-size:13px}
+.pics img{width:100%;height:100%;object-fit:contain}
+.pics figcaption{margin-top:4px;color:var(--mute);font-size:13px}
 nav svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* The calendar, and the button that opens it. */
 button.date{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}

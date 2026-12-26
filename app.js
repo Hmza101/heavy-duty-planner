@@ -339,10 +339,10 @@ $('nav').addEventListener('click',e=>{
   if(cur==='train'&&selN<OLD)selN=null; // so Train never reopens on a session of the previous plan
   cur=b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  ['home','train','eat','rest','plan','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
+  ['home','train','muscles','eat','rest','plan','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
   renderCurrent();
 });
-function renderCurrent(){({home:renderHome,train:renderTrain,eat:renderEat,rest:renderRest,plan:renderPlan,settings:renderSettings})[cur]();}
+function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,eat:renderEat,rest:renderRest,plan:renderPlan,settings:renderSettings})[cur]();}
 
 load();
 renderHome();
