@@ -12,7 +12,7 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
 - `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
-- `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`
+- `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. A picture marked `soon` shows an empty space until my drawing is added
 - `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. New ones also go in `PICTURES` in `sw.js`
 - `profile.js`: the Profile page and its progress records. Loaded after `app.js`
 - `sync.js`: the Settings screen, the queue of changes, and syncing with the database. Loaded last
@@ -68,7 +68,7 @@ The planner's records are in `localStorage` under `mentzer-planner-v1`:
 - `start`: the previous plan's start date, `YYYY-MM-DD`
 - `planStart`: the current plan's start date
 - `protein`: daily protein target in grams
-- `sessions`: by session number, 0 to 71: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
+- `sessions`: by session number, 0 to 71: `{sets, done, doneOn, note, cardio}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps). `cardio` is `{machine, minutes, km}`, with `machine` `bike` or `treadmill`; it is only there while something in it is filled in
 - `food`: by date, a list of `{id, meal, name, kcal, protein}`
 - `profile`: `{name, birth, height, target, hasPhoto, photo}`. `photo` is a 400-pixel square JPEG as text
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
@@ -89,6 +89,8 @@ Three more keys belong to `sync.js`: `mentzer-planner-photo-v1` (whether the pho
 ## Database
 
 Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supabase/schema.sql` is the exact list.
+
+- Cardio is three columns on `sessions`: `cardio_machine` (`''`, `bike` or `treadmill`), `cardio_minutes` and `cardio_km`. They were added later with `add column if not exists`. The app reads and sends them, so syncing fails until I have run the new `schema.sql`.
 
 - Only I use the app. My account is made in the Supabase dashboard, and new sign-ups are turned off.
 - Every row has a `user_id`. Row Level Security lets an account see and change only its own rows; signed-out visitors get nothing.
@@ -115,3 +117,4 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
+14. **Cardio** (on the `cardio-section` branch, waiting for my test): an optional cardio box at the end of every Train session (bike or treadmill, minutes and distance; a session counts as done without it), this week's distance on the Dashboard, total distance on Profile, and a Cardio card in Muscle groups. The bike and treadmill drawings are still to come (`soon` in `muscles.js`).

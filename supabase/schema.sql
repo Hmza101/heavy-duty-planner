@@ -46,6 +46,13 @@ create table if not exists public.sessions (
   primary key (user_id, session)
 );
 
+-- Cardio after a session (optional): bike or treadmill, minutes and distance.
+-- Added later, so it is added to the table above. "if not exists" makes running this again safe.
+alter table public.sessions
+  add column if not exists cardio_machine text not null default '' check (cardio_machine in ('', 'bike', 'treadmill')),
+  add column if not exists cardio_minutes numeric,
+  add column if not exists cardio_km      numeric;
+
 create table if not exists public.sets (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
   session    integer not null check (session between 1 and 72),

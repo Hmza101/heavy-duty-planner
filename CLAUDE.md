@@ -34,5 +34,6 @@ Plain HTML, CSS and JavaScript, no framework or build step. Supabase (Free plan)
 
 ## Roadmap
 - Milestones 1-13 are done (list in the reference skill).
-- **Next: cardio machines**, the stationary bike and the treadmill. Where they go is still open, so ask me: their own cardio section, or inside the Muscle groups list, tagged as cardio, with the muscles they work.
+- **Milestone 14, cardio**, is on the `cardio-section` branch, waiting for my test. My choices: an optional cardio box at the end of every Train session (bike or treadmill, minutes and distance), this week's distance on the Dashboard, total distance on Profile, and a Cardio card in Muscle groups.
+- **Next after that:** my start and finish drawings for the bike and treadmill.
 - Ideas and parked items are not kept here. They live in my "Gym thoughts" doc. Load the `parked-ideas` skill to read them. Don't build any of them until I ask.

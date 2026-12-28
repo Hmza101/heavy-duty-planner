@@ -11,6 +11,12 @@ const WORKOUTS={
   Pull:{name:'Pull',ex:['Straight-Arm Pulldown','Lat Pulldown','Seated Cable Row','Reverse Pec Deck','Dumbbell Curl']},
   Legs:{name:'Legs',ex:['Leg Extension','Leg Press','Leg Curl','Standing Calf Raise','Cable Crunch']}
 };
+// Cardio after a session (optional). The key is what the database's cardio_machine column says.
+const CARDIO={bike:'Stationary bike',treadmill:'Treadmill'};
+const isMachine=m=>Object.prototype.hasOwnProperty.call(CARDIO,m);
+// Cardio distance in km, added up over the given sessions.
+const cardioKm=list=>list.reduce((a,it)=>{const c=S.sessions[it.n]&&S.sessions[it.n].cardio;return a+(c&&+c.km>0?+c.km:0);},0);
+const km=n=>(Math.round(n*100)/100)+' km';
 // True inside the Android app (the APK), false on the website.
 const IN_APK=!!(window.Capacitor&&window.Capacitor.isNativePlatform());
 const DAY=864e5;
@@ -98,6 +104,12 @@ function renderHome(){
       <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.planStart,{day:'numeric',month:'short'}):week+' / 12'}</b></div>
     </div>
   </button>
+  <button class="card go" data-open="train">
+    <small>Cardio</small>
+    <div class="grid">
+      <div class="stat"><small>Distance this week</small><b>${day<0?'–':km(cardioKm(currentPlan().filter(x=>x.week===week)))}</b></div>
+    </div>
+  </button>
   <button class="card go" data-open="eat">
     <small>Today's food</small>
     <div class="grid">
@@ -131,7 +143,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur==='ho
 function renderTrain(){
   const sch=currentPlan(),t=today();
   if(selN===null){const d=sch.find(s=>s.date===t)||sch.find(s=>s.date>t)||sch[sch.length-1];selN=d.n;}
-  const it=schedule()[selN], old=selN<OLD, s=S.sessions[selN]||{sets:{},done:false,note:''};
+  const it=schedule()[selN], old=selN<OLD, s=S.sessions[selN]||{sets:{},done:false,note:''}, c=s.cardio||{};
   const labels=it.phase===1?['Set 1','Set 2']:['Warm-up','Working set'];
   const last=lastTrained();
   const gap=last?diffDays(last,t):null;
@@ -164,6 +176,16 @@ function renderTrain(){
   <div class="card">
     <p class="muted" style="margin-top:0">${rx}</p>
     ${body}
+    <div class="ex"><b>Cardio</b> <span class="muted">· optional</span>
+      <div class="row" style="margin-top:8px">
+        <select data-c="machine" aria-label="Cardio machine">
+          <option value="" ${!isMachine(c.machine)?'selected':''}>Machine</option>
+          ${Object.entries(CARDIO).map(([k,name])=>`<option value="${k}" ${c.machine===k?'selected':''}>${name}</option>`).join('')}
+        </select>
+        <input type="number" min="0" placeholder="minutes" aria-label="Cardio minutes" value="${esc(c.minutes??'')}" data-c="minutes" style="width:110px">
+        <input type="number" min="0" step="0.01" placeholder="km" aria-label="Cardio distance in km" value="${esc(c.km??'')}" data-c="km" style="width:110px">
+      </div>
+    </div>
     <div style="margin-top:12px">${noteButton('train',s.note)}</div>
     <div class="row" style="margin-top:12px"><button class="p" id="doneBtn">${s.done?'Mark as not done':'Save and mark session done'}</button></div>
   </div>`;
@@ -171,6 +193,12 @@ function renderTrain(){
 $('tab-train').addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();}
+  if(el.dataset.c){ // cardio: kept only while something in it is filled in
+    const s=sess(selN), c=s.cardio=s.cardio||{machine:'',minutes:'',km:''};
+    c[el.dataset.c]=el.value;
+    if(!c.machine&&!c.minutes&&!c.km)delete s.cardio;
+    save();
+  }
 });
 $('tab-train').addEventListener('change',e=>{if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}});
 $('tab-train').addEventListener('click',e=>{
@@ -245,7 +273,7 @@ $('tab-rest').addEventListener('input',e=>{
 // ---------- Plan ----------
 function renderPlan(){
   const sch=currentPlan(),t=today();
-  const logged=schedule().slice(0,OLD).filter(x=>{const s=S.sessions[x.n];return s&&(s.done||s.note||Object.keys(s.sets||{}).length);});
+  const logged=schedule().slice(0,OLD).filter(x=>{const s=S.sessions[x.n];return s&&(s.done||s.note||s.cardio||Object.keys(s.sets||{}).length);});
   const done=doneCount(), next=nextSession();
   $('tab-plan').innerHTML=`
   <div class="card row">

@@ -20,7 +20,7 @@ insert into public.recovery (date, updated_at) values ('2026-01-02', '2026-01-02
 insert into storage.objects (bucket_id, name) values ('profile', '00000000-0000-4000-8000-00000000000a/photo.jpg');
 
 do $$
-declare t text; n integer;
+declare t text; n integer; refused boolean;
 begin
   foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery'] loop
     execute format('select count(*) from public.%I', t) into n;
@@ -31,6 +31,16 @@ begin
   if (select kcal from public.food where id = 'test') <> 100 then raise exception 'FAILED: an older change overwrote a newer one'; end if;
   update public.food set kcal = 200, updated_at = '2026-01-03T10:00:00.000Z' where id = 'test';
   if (select kcal from public.food where id = 'test') <> 200 then raise exception 'FAILED: a newer change was not saved'; end if;
+
+  -- Cardio after a session: saved, and only bike or treadmill allowed.
+  update public.sessions set cardio_machine = 'bike', cardio_minutes = 20, cardio_km = 6.5, updated_at = '2026-01-03T10:00:00.000Z' where session = 1;
+  if (select cardio_km from public.sessions where session = 1) <> 6.5 then raise exception 'FAILED: cardio was not saved'; end if;
+  refused := false;
+  begin
+    update public.sessions set cardio_machine = 'rowing', updated_at = '2026-01-04T10:00:00.000Z' where session = 1;
+  exception when check_violation then refused := true;
+  end;
+  if not refused then raise exception 'FAILED: a machine other than bike or treadmill was saved'; end if;
 end $$;
 
 -- Signed in as B: A's records must be invisible and unchangeable.

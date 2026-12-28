@@ -1,5 +1,5 @@
 // The Muscle groups page: a card for each muscle group, with its machines, pictures and instructions.
-// Loaded before app.js. The names match the exercises in WORKOUTS there.
+// Loaded before app.js. The names match the exercises in WORKOUTS there, apart from the Cardio card.
 //
 // Pictures are the owner's own drawings, in pictures/ as NAME-start.svg and NAME-finish.svg. NAME is the
 // file given in pics. When adding one, add its name to PICTURES in sw.js too.
@@ -112,12 +112,25 @@ const MUSCLES=[
       pics:[{file:'cable-crunch',start:'Torso upright, rope by the head',finish:'Elbows toward the knees'}],
       setup:'Fix a rope to the high pulley. Kneel facing the machine and hold the rope beside your head.',
       steps:['Keep your hips still.','Curl your chest down towards your knees.','Squeeze your abs for a second.','Rise slowly.'],
-      mistake:'Sitting back with your hips or pulling with your arms.'}]}
+      mistake:'Sitting back with your hips or pulling with your arms.'}]},
+  // soon: the owner's drawings are not made yet, so the page shows an empty space for each.
+  // When they are added, remove soon and add the file to PICTURES in sw.js.
+  {name:'Cardio',machines:[
+    {name:'Stationary Bike',
+      pics:[{file:'stationary-bike',soon:true,start:'Seated, one pedal at the top',finish:'Pedalling, the other pedal at the top'}],
+      setup:'Set the seat so your knee is only slightly bent when a pedal is at the bottom. Strap your feet in if the pedals have straps.',
+      steps:['Start pedalling at an easy level for a few minutes to warm up.','Raise the level until you breathe harder but can still talk.','Keep your back straight and your hands relaxed on the handles.','Lower the level for the last few minutes to cool down.','Check the minutes and distance on the screen before you stop, so you can log them in Train.'],
+      mistake:'A seat set too low, which bends your knees too much.'},
+    {name:'Treadmill',
+      pics:[{file:'treadmill',soon:true,start:'Standing on the side rails, belt moving slowly',finish:'Walking in the middle of the belt'}],
+      setup:'Clip the safety cord to your clothes. Stand on the side rails, not the belt, and start the belt at a slow walk.',
+      steps:['Step onto the belt once it is moving slowly.','Raise the speed a little at a time to a brisk walk.','Look ahead and keep your steps relaxed.','Slow down for the last few minutes to cool down.','Check the minutes and distance on the screen before you stop, so you can log them in Train.'],
+      mistake:'Holding on to the handrails the whole time, which takes the work off your legs.'}]}
 ];
 function renderMuscles(){
   const page=$('tab-muscles');
   if(page.innerHTML)return; // it never changes, and drawing it again would close the open cards
-  const picture=(p,when,label)=>`<figure><img src="pictures/${p.file}-${when}.svg" alt="" loading="lazy"><figcaption><b>${label}</b> · ${esc(p[when])}</figcaption></figure>`;
+  const picture=(p,when,label)=>`<figure>${p.soon?'<div class="soon">Drawing to come</div>':`<img src="pictures/${p.file}-${when}.svg" alt="" loading="lazy">`}<figcaption><b>${label}</b> · ${esc(p[when])}</figcaption></figure>`;
   page.innerHTML=MUSCLES.map(g=>`<details class="card fold"><summary><b>${esc(g.name)}</b><small>${g.machines.length}</small></summary>
     ${g.machines.map(m=>`<details class="fold ex"><summary>${esc(m.name)}</summary>
       <div class="pics">${m.pics.map(p=>(p.name?`<b>${esc(p.name)}</b>`:'')+picture(p,'start','Start')+picture(p,'finish','Finish')).join('')}</div>

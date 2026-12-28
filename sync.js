@@ -16,7 +16,8 @@ const PROJECT=/^https:\/\/[a-z0-9-]+\.supabase\.co$/;
 // The columns of each database table, as in supabase/schema.sql.
 const COLUMNS={
   settings:{setting:'text',value:'text'},
-  sessions:{session:'number',week:'number',phase:'number',workout:'text',done:'yesno',done_on:'date',note:'text'},
+  sessions:{session:'number',week:'number',phase:'number',workout:'text',done:'yesno',done_on:'date',note:'text',
+    cardio_machine:'text',cardio_minutes:'number',cardio_km:'number'},
   sets:{session:'number',exercise:'text',set_number:'number',set_label:'text',weight_kg:'number',reps:'number'},
   food:{id:'text',date:'text',meal:'text',name:'text',kcal:'number',protein_g:'number',deleted:'yesno'},
   recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'},
@@ -54,7 +55,9 @@ function recordsOf(state){
   if(Number.isFinite(+state.protein))add('settings',{setting:'protein_target_g',value:+state.protein});
   for(const [key,s] of at(state.sessions)){
     const it=schedule()[key];if(!it)continue;
-    add('sessions',{session:it.n+1,week:it.week,phase:it.phase,workout:it.workout,done:!!s.done,done_on:s.doneOn,note:s.note});
+    const c=s.cardio||{};
+    add('sessions',{session:it.n+1,week:it.week,phase:it.phase,workout:it.workout,done:!!s.done,done_on:s.doneOn,note:s.note,
+      cardio_machine:isMachine(c.machine)?c.machine:'',cardio_minutes:c.minutes,cardio_km:c.km});
     for(const [exercise,v] of at(s.sets))for(const i of [0,1]){
       if(v[i+'-w']===undefined&&v[i+'-r']===undefined)continue;
       add('sets',{session:it.n+1,exercise,set_number:i+1,set_label:(it.phase===1?['Set 1','Set 2']:['Warm-up','Working set'])[i],weight_kg:v[i+'-w'],reps:v[i+'-r']});
@@ -85,7 +88,11 @@ function putRecord(table,r){
     return false;
   }
   if((table==='sessions'||table==='sets')&&!schedule()[r.session-1])return false;
-  if(table==='sessions')Object.assign(sess(r.session-1),{done:r.done,doneOn:r.done_on||null,note:r.note});
+  if(table==='sessions'){
+    const s=Object.assign(sess(r.session-1),{done:r.done,doneOn:r.done_on||null,note:r.note});
+    const c={machine:isMachine(r.cardio_machine)?r.cardio_machine:'',minutes:text(r.cardio_minutes),km:text(r.cardio_km)};
+    if(c.machine||c.minutes||c.km)s.cardio=c;else delete s.cardio;
+  }
   if(table==='sets'){
     if(r.set_number!==1&&r.set_number!==2)return false;
     const sets=sess(r.session-1).sets, v=sets[r.exercise]=sets[r.exercise]||{}, i=r.set_number-1;
@@ -115,9 +122,9 @@ function dropRecord(table,r){
   if(table==='recovery')delete S.recovery[r.date];
   if(table==='food')putRecord(table,{...r,deleted:true});
   if(table==='sets')putRecord(table,{...r,weight_kg:null,reps:null});
-  if(table==='sessions')putRecord(table,{...r,done:false,done_on:'',note:''});
+  if(table==='sessions')putRecord(table,{...r,done:false,done_on:'',note:'',cardio_machine:'',cardio_minutes:null,cardio_km:null});
   const s=S.sessions[r.session-1];
-  if(s&&!s.done&&!s.note&&!Object.keys(s.sets).length)delete S.sessions[r.session-1];
+  if(s&&!s.done&&!s.note&&!s.cardio&&!Object.keys(s.sets).length)delete S.sessions[r.session-1];
 }
 
 // ---------- noticing changes ----------
