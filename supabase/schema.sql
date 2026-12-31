@@ -92,6 +92,8 @@ alter table public.settings add constraint settings_setting_check
   check (setting in ('start_date', 'plan_start_date', 'split_start_date', 'check_in_date', 'protein_target_g'));
 alter table public.sessions drop constraint if exists sessions_session_check;
 alter table public.sessions add constraint sessions_session_check check (session >= 1);
+-- Warm-up week: true or false once the app has sent it, empty for sessions saved before the tag existed.
+alter table public.sessions add column if not exists warm_up boolean;
 alter table public.sets drop constraint if exists sets_session_check;
 alter table public.sets add constraint sets_session_check check (session >= 1);
 

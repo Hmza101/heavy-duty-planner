@@ -5,9 +5,10 @@ const isPhoto=v=>typeof v==='string'&&v.length<1.3e6&&/^data:image\/jpeg;base64,
 
 // ---------- progress ----------
 // The second set of each exercise (Working set, or Set 2 in the learning phase), oldest session first.
+// Warm-up week sessions are left out: they were not Heavy Duty, so comparing them would mislead.
 function lifts(){
   const all={};
-  schedule().forEach(it=>{
+  schedule().filter(it=>!isWarmUp(it.n)).forEach(it=>{
     const s=S.sessions[it.n];
     for(const [ex,v] of Object.entries(s&&s.sets||{})){
       const kg=+v['1-w'], reps=+v['1-r']||0;
@@ -64,12 +65,12 @@ function renderProfile(){
     <div class="stat"><small>This plan</small><b>${doneCount()}</b></div>
     <div class="stat"><small>Total, with the previous plans</small><b>${everDone}</b></div>
   </div></div>
-  <div class="card"><b>Recent improvements</b>${better2?`<table>${better2}</table>`:'<p class="muted" style="margin-bottom:0">Exercises where your latest session beat the one before will show here.</p>'}</div>
+  <div class="card"><b>Recent improvements</b>${better2?`<table>${better2}</table>`:'<p class="muted" style="margin-bottom:0">Exercises where your latest Heavy Duty session beat the one before will show here.</p>'}</div>
   <div class="card"><b>Best lifts</b>${all.length?`<table>
     <tr><th>Exercise</th><th>Best</th><th>Date</th></tr>
     ${all.map(([ex,list])=>{const b=list.reduce((a,x)=>better(x,a)?x:a);
       return `<tr><td>${esc(ex)}</td><td>${b.kg} kg${b.reps?' × '+b.reps:''}</td><td>${showDate(b.date,DAY_MONTH_YEAR)}</td></tr>`;}).join('')}
-  </table>`:'<p class="muted" style="margin-bottom:0">Your heaviest second set for each exercise will show here.</p>'}</div>`;
+  </table>`:'<p class="muted" style="margin-bottom:0">Your heaviest set for each exercise will show here, without warm-up week sessions.</p>'}</div>`;
 }
 $('tab-profile').addEventListener('input',e=>{
   const k=e.target.dataset.p;if(!k)return;

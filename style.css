@@ -44,6 +44,8 @@ button.tag{background:none;font:inherit;font-size:12px;cursor:pointer}
 .pair{margin:10px 0;padding-left:12px;border-left:3px solid var(--acc)}
 .pair .ex{border-bottom:0}
 .then{color:var(--acc);font-size:13px}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;cursor:pointer}
+.tick input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--acc)}
 .hidden{display:none}
 small{color:var(--mute)}
 summary{cursor:pointer}

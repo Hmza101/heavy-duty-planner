@@ -62,6 +62,7 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - `sessionAt(n)` works out any session. `schedule()` lists the plans up to the next check-in, always with the coming week and everything logged.
 - Two previous plans are kept as history, 12 weeks each, shown as 1 to 36. Sessions 0 to 35: workouts A and B alternating, learning phase in weeks 1-2. Sessions 36 to 71: one full body learning week, then Push, Pull, Legs. The learning phase has Set 1 and Set 2, the rest Warm-up and Working set. The current plan is 72 and up.
 - The previous plans' logged sessions are in a folded list at the bottom of Plan. They do not count in the progress figures, but do fill in the last weights.
+- Warm-up week tag (my choice): marks a session as not Heavy Duty. Sessions from 2026-12-25 to 2027-01-01 get it by themselves, by the day they were done, or their planned date if not marked done. The tick box in Train sets or removes it on any session. Tagged sessions count in the total on Profile and still give the last weights, but not in this plan's sessions done, best lifts or improvements.
 - Days since the last session count from the day it was marked done, not its planned date.
 
 ## Data
@@ -73,7 +74,7 @@ The planner's records are in `localStorage` under `mentzer-planner-v1`:
 - `splitStart`: the current plan's start date
 - `checkIn`: the day the check-in card shows next
 - `protein`: daily protein target in grams
-- `sessions`: by session number, from 0: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
+- `sessions`: by session number, from 0: `{sets, done, doneOn, note, warmUp}`. `warmUp` is only there once the tag was ticked, unticked or read from the database; `isWarmUp()` works it out otherwise. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
 - `food`: by date, a list of `{id, meal, name, kcal, protein}`
 - `profile`: `{name, birth, height, target, hasPhoto, photo}`. `photo` is a 400-pixel square JPEG as text
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
@@ -99,6 +100,7 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 - Every row has a `user_id`. Row Level Security lets an account see and change only its own rows; signed-out visitors get nothing.
 - Only the public key goes in the app. The secret key bypasses every rule; Settings refuses it.
 - Sessions count from 1 in the database and from 0 in the data; the current plan is 73 and up in the database, with no highest number. Sets are 1 and 2 in the database and 0 and 1 in the app.
+- `warm_up` on `sessions` is empty for rows saved before the tag existed. The app reads the database first and only then sends their tags, so an old copy never overwrites newer records. Do the same for any column added later.
 - `updated_at` decides which change is newer. A trigger skips an older change without an error; the app notices because the row is left out of the reply.
 - Removing a food marks it `deleted`; the row stays.
 - The photo is a file in the private `profile` storage bucket, as `USER_ID/photo.jpg`. Changing it counts as a change to the profile record, which is how other devices notice. It is sent just before that record, after everything else, so a failing photo never holds up the rest.
@@ -120,4 +122,4 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
-14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards, and places for the moving pictures. Drawings still to come: `palms-up-pulldown`, `palms-up-pulldown-biceps`, `deadlift`, `rear-delt-raise`, `dips` and `sit-up`.
+14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards, and places for the moving pictures, and the warm-up week tag. Drawings still to come: `palms-up-pulldown`, `palms-up-pulldown-biceps`, `deadlift`, `rear-delt-raise`, `dips` and `sit-up`.

@@ -57,6 +57,15 @@ function sessionAt(n){ // session n, or null if there is no such session
     :[S.splitStart,0,SPLIT[i%3]];
   return {n,no:i+1,week:w+1,phase:w<learning?1:2,date:addDays(start,w*7+[0,2,4][i%3]),workout};
 }
+// Warm-up week: a session that is not Heavy Duty. The owner's tick box in Train decides. Until it is used,
+// every session done from WARM_FROM to WARM_TO is tagged (by its planned date if it was not marked done).
+const WARM_FROM='2026-12-25', WARM_TO='2027-01-01';
+function isWarmUp(n,s=S.sessions[n]||{}){
+  if(typeof s.warmUp==='boolean')return s.warmUp;
+  const day=s.doneOn||sessionAt(n).date;
+  return day>=WARM_FROM&&day<=WARM_TO;
+}
+const warmTag=n=>isWarmUp(n)?' <span class="tag warn">Warm-up week</span>':'';
 // The current plan has no end, so it is listed up to the next check-in, always covering the
 // coming week and every session that has something logged.
 function planWeeks(){
@@ -78,7 +87,7 @@ function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.d
 
 // ---------- Dashboard ----------
 const nextSession=()=>currentPlan().find(x=>x.date>=today()&&!(S.sessions[x.n]&&S.sessions[x.n].done))||null;
-const doneCount=()=>currentPlan().filter(x=>S.sessions[x.n]&&S.sessions[x.n].done).length;
+const doneCount=()=>currentPlan().filter(x=>S.sessions[x.n]&&S.sessions[x.n].done&&!isWarmUp(x.n)).length;
 function avgSleep(){
   const sl=[...Array(7)].map((_,i)=>S.recovery[addDays(today(),-i)]).filter(x=>x&&x.sleep).map(x=>+x.sleep);
   return sl.length?(sl.reduce((a,b)=>a+b,0)/sl.length).toFixed(1):'–';
@@ -190,7 +199,7 @@ function renderTrain(){
   $('tab-train').innerHTML=`
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <div>${old?'<span class="tag warn">Previous plan</span> ':''}<b>Session ${it.no}${old?' of 36':''}</b> · ${it.date} · ${WORKOUTS[it.workout].name} · Week ${it.week}${old?', Phase '+it.phase:''}</div>
+      <div>${old?'<span class="tag warn">Previous plan</span> ':''}<b>Session ${it.no}${old?' of 36':''}</b> · ${it.date} · ${WORKOUTS[it.workout].name} · Week ${it.week}${old?', Phase '+it.phase:''}${warmTag(selN)}</div>
       ${s.done?'<span class="tag done">Completed</span>':''}
     </div>
     <div class="row" style="margin-top:10px">
@@ -204,6 +213,7 @@ function renderTrain(){
     <p class="muted" style="margin-top:0">${rx}</p>
     ${body}
     <div style="margin-top:12px">${noteButton('train',s.note)}</div>
+    <label class="tick"><input type="checkbox" id="warmUp" ${isWarmUp(selN)?'checked':''}>Warm-up week, not Heavy Duty</label>
     <div class="row" style="margin-top:12px"><button class="p" id="doneBtn">${s.done?'Mark as not done':'Save and mark session done'}</button></div>
   </div>`;
 }
@@ -211,7 +221,10 @@ $('tab-train').addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();}
 });
-$('tab-train').addEventListener('change',e=>{if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}});
+$('tab-train').addEventListener('change',e=>{
+  if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}
+  if(e.target.id==='warmUp'){sess(selN).warmUp=e.target.checked;save();renderTrain();$('warmUp').focus({preventScroll:true});}
+});
 $('tab-train').addEventListener('click',e=>{
   if(e.target.id==='doneBtn'){const s=sess(selN);s.done=!s.done;s.doneOn=s.done?today():null;save();renderTrain();}
 });
@@ -299,12 +312,12 @@ function renderPlan(){
   <div class="card"><table>
     <tr><th>#</th><th>Date</th><th>Week</th><th>Workout</th><th>Status</th></tr>
     ${sch.map(x=>{const s=S.sessions[x.n];const st=s&&s.done?'<span class="tag done">Done</span>':x.date<t?'<span class="tag warn">Missed?</span>':'<span class="tag">Upcoming</span>';
-      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${x.date}</td><td>${x.week}</td><td>${WORKOUTS[x.workout].name}</td><td>${st}</td></tr>`;}).join('')}
+      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${x.date}</td><td>${x.week}</td><td>${WORKOUTS[x.workout].name}</td><td>${st}${s?warmTag(x.n):''}</td></tr>`;}).join('')}
   </table></div>
   ${logged.length?`<details class="card"><summary>Previous plans</summary><table>
     <tr><th>#</th><th>Date</th><th>Workout</th><th>Status</th></tr>
     ${logged.map(x=>{const s=S.sessions[x.n];
-      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${s.doneOn||x.date}</td><td>${WORKOUTS[x.workout].name}</td><td>${s.done?'<span class="tag done">Done</span>':'<span class="tag">Not finished</span>'}</td></tr>`;}).join('')}
+      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${s.doneOn||x.date}</td><td>${WORKOUTS[x.workout].name}</td><td>${s.done?'<span class="tag done">Done</span>':'<span class="tag">Not finished</span>'}${warmTag(x.n)}</td></tr>`;}).join('')}
   </table></details>`:''}
   <div class="card row">
     ${IN_APK?'':'<button class="g" id="exp">Export backup (JSON)</button>'}

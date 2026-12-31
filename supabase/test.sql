@@ -37,6 +37,9 @@ begin
     ('split_start_date', '2027-01-04', now()), ('check_in_date', '2027-02-01', now());
   insert into public.sessions (session, workout, updated_at) values (73, 'Chest and back', now()), (500, 'Legs and abs', now());
   insert into public.sets (session, exercise, set_number, updated_at) values (73, 'Deadlift', 2, now()), (500, 'Leg Press', 2, now());
+  if (select warm_up from public.sessions where session = 1) is not null then raise exception 'FAILED: an old session should have no warm-up week tag yet'; end if;
+  update public.sessions set warm_up = true, updated_at = now() where session = 1;
+  if (select warm_up from public.sessions where session = 1) is not true then raise exception 'FAILED: the warm-up week tag was not saved'; end if;
   refused := false;
   begin
     insert into public.sessions (session, updated_at) values (0, now());

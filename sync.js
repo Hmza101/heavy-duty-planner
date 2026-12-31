@@ -16,7 +16,7 @@ const PROJECT=/^https:\/\/[a-z0-9-]+\.supabase\.co$/;
 // The columns of each database table, as in supabase/schema.sql.
 const COLUMNS={
   settings:{setting:'text',value:'text'},
-  sessions:{session:'number',week:'number',phase:'number',workout:'text',done:'yesno',done_on:'date',note:'text'},
+  sessions:{session:'number',week:'number',phase:'number',workout:'text',done:'yesno',done_on:'date',note:'text',warm_up:'maybe'},
   sets:{session:'number',exercise:'text',set_number:'number',set_label:'text',weight_kg:'number',reps:'number'},
   food:{id:'text',date:'text',meal:'text',name:'text',kcal:'number',protein_g:'number',deleted:'yesno'},
   recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'},
@@ -41,6 +41,7 @@ function clean(table,raw){
   for(const [name,type] of Object.entries(COLUMNS[table])){
     const v=raw[name];
     if(type==='yesno')out[name]=v===true;
+    else if(type==='maybe')out[name]=typeof v==='boolean'?v:null; // null: not saved yet
     else if(type==='number')out[name]=v===''||v==null||!Number.isFinite(+v)?null:+v;
     else out[name]=v==null||(type==='date'&&!isDate(v))?'':String(v).slice(0,10000);
   }
@@ -56,7 +57,7 @@ function recordsOf(state){
   if(Number.isFinite(+state.protein))add('settings',{setting:'protein_target_g',value:+state.protein});
   for(const [key,s] of at(state.sessions)){
     const it=sessionAt(+key);if(!it)continue;
-    add('sessions',{session:it.n+1,week:it.week,phase:it.phase,workout:it.workout,done:!!s.done,done_on:s.doneOn,note:s.note});
+    add('sessions',{session:it.n+1,week:it.week,phase:it.phase,workout:it.workout,done:!!s.done,done_on:s.doneOn,note:s.note,warm_up:isWarmUp(it.n,s)});
     for(const [exercise,v] of at(s.sets))for(const i of [0,1]){
       if(v[i+'-w']===undefined&&v[i+'-r']===undefined)continue;
       add('sets',{session:it.n+1,exercise,set_number:i+1,set_label:(it.phase===1?['Set 1','Set 2']:['Warm-up','Working set'])[i],weight_kg:v[i+'-w'],reps:v[i+'-r']});
@@ -89,7 +90,10 @@ function putRecord(table,r){
     return false;
   }
   if((table==='sessions'||table==='sets')&&!sessionAt(r.session-1))return false;
-  if(table==='sessions')Object.assign(sess(r.session-1),{done:r.done,doneOn:r.done_on||null,note:r.note});
+  if(table==='sessions'){
+    const s=Object.assign(sess(r.session-1),{done:r.done,doneOn:r.done_on||null,note:r.note});
+    if(r.warm_up===null)delete s.warmUp;else s.warmUp=r.warm_up;
+  }
   if(table==='sets'){
     if(r.set_number!==1&&r.set_number!==2)return false;
     const sets=sess(r.session-1).sets, v=sets[r.exercise]=sets[r.exercise]||{}, i=r.set_number-1;
@@ -119,7 +123,7 @@ function dropRecord(table,r){
   if(table==='recovery')delete S.recovery[r.date];
   if(table==='food')putRecord(table,{...r,deleted:true});
   if(table==='sets')putRecord(table,{...r,weight_kg:null,reps:null});
-  if(table==='sessions')putRecord(table,{...r,done:false,done_on:'',note:''});
+  if(table==='sessions')putRecord(table,{...r,done:false,done_on:'',note:'',warm_up:null});
   const s=S.sessions[r.session-1];
   if(s&&!s.done&&!s.note&&!Object.keys(s.sets).length)delete S.sessions[r.session-1];
 }
@@ -223,6 +227,8 @@ async function pull(){
     delete known[key];dropRecord(k.table,k.r);
   }
   store();
+  // Sessions saved before the warm-up week tag existed: send their tag, now that the newest copy is here.
+  if(Object.values(known).some(k=>k.table==='sessions'&&k.r.warm_up===null))trackChanges();
   if(JSON.stringify(S)!==before){
     try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
     renderLater=true;renderWhenFree();
@@ -427,6 +433,9 @@ function readConn(){
 }
 function loadSync(){
   try{known=JSON.parse(localStorage.getItem(SYNC_KEY))||{};}catch(e){known={};}
+  // Records kept from before the warm-up week tag. Without this, every session would look just changed
+  // and could overwrite a newer copy in the database. pull() sends the tags instead.
+  for(const k of Object.values(known))if(k.table==='sessions'&&!('warm_up' in k.r))k.r.warm_up=isWarmUp(k.r.session-1);
   conn=readConn();
 }
 loadSync();
