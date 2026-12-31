@@ -60,6 +60,7 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - The next workout is always the first one not marked done. Skipping, or not answering, moves it to the next gym day with everything after it, so no workout is lost. Plan shows a row for each skipped day, but not for days without an answer.
 - `schedule()` has the real dates and weeks of the current plan: the day a session was done, or the gym day it is on now. `sessionAt()` gives the dates and weeks as if nothing was ever skipped. The database's `week` comes from `sessionAt()`, so skipping never changes old records.
 - One working set to failure per exercise, saved as the second set. `into` in `WORKOUTS` marks an exercise that goes straight into the next with no rest. The 5-minute cardio warm-up is only a line of text.
+- Target reps (my choices): 6–10 for upper body, Deadlift included, and 12–20 for legs, calves and abs. `reps` in `WORKOUTS` holds the range for the whole workout. Train shows it in grey after each exercise name, only for the current plan. It is only text and does not limit what I log.
 - The palms-up pulldown has two names, one per workout, so each keeps its own last weight and best lift (my choice).
 - Check-in (my choice): a Dashboard card, first 4 weeks after the start, with Continue or Switch. Continue changes nothing and shows the card again 4 weeks later. Switch only says to tell Claude the new plan, because there is no other plan yet. A new start date moves the check-in to 4 weeks after it.
 - `schedule()` lists the plans up to the next check-in, always with the coming week, the next session and everything logged.
@@ -127,4 +128,5 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days` and `profi
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
 14. **Three Heavy Duty workouts** (done, merged): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.
-15. **Going or skipping** (on the `going-or-skipping` branch, waiting for my test): a pop-up on gym days, and a workout loop that moves instead of missing a workout.
+15. **Going or skipping** (done, merged): a pop-up on gym days, and a workout loop that moves instead of missing a workout.
+16. **Rep ranges** (on the `rep-ranges` branch, waiting for my test): the target reps next to each exercise in Train.
