@@ -44,6 +44,19 @@
   <div class="noteHead"><button class="g" id="noteBack" aria-label="Back">‹</button><b>Notes</b></div>
   <textarea id="noteText" aria-label="Notes"></textarea>
 </dialog>
+<dialog id="tempo" aria-label="Tempo counter">
+  <div class="noteHead"><button class="g" id="tempoBack" aria-label="Back">‹</button><b id="tempoName"></b></div>
+  <div class="tempoBody">
+    <div id="tempoBig"></div>
+    <div id="tempoSmall" class="muted"></div>
+    <p>Reps done: <b id="tempoReps"></b><br><span class="muted" id="tempoTarget"></span></p>
+    <p class="muted hidden" id="tempoVoice">No voice works here, so only the beeps count. On the phone, check Text-to-speech in Android's settings.</p>
+  </div>
+  <div class="tempoFoot">
+    <button class="p" id="tempoStop">Stop</button>
+    <div id="tempoEnd" class="hidden"><button class="p" id="tempoUse"></button><button class="g" id="tempoClose">Close</button></div>
+  </div>
+</dialog>
 <main>
   <section id="tab-home"></section>
   <section id="tab-train" class="hidden"></section>
@@ -56,6 +69,7 @@
 </main>
 <script src="muscles.js"></script>
 <script src="app.js"></script>
+<script src="tempo.js"></script>
 <script src="profile.js"></script>
 <script src="sync.js"></script>
 </body>
