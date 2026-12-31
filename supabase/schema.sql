@@ -13,7 +13,7 @@
 begin;
 
 -- ---------- tables ----------
--- The same records as the Google Sheet, plus profile. Sessions are 1 to 72, sets are 1 and 2.
+-- The same records as the Google Sheet, plus profile. Sessions count up from 1 with no end, sets are 1 and 2.
 
 create table if not exists public.profile (
   user_id          uuid primary key default auth.uid() references auth.users on delete cascade,
@@ -27,7 +27,7 @@ create table if not exists public.profile (
 
 create table if not exists public.settings (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
-  setting    text not null check (setting in ('start_date', 'plan_start_date', 'protein_target_g')),
+  setting    text not null check (setting in ('start_date', 'plan_start_date', 'split_start_date', 'check_in_date', 'protein_target_g')),
   value      text not null check (length(value) <= 100),
   updated_at timestamptz not null,
   primary key (user_id, setting)
@@ -35,7 +35,7 @@ create table if not exists public.settings (
 
 create table if not exists public.sessions (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
-  session    integer not null check (session between 1 and 72),
+  session    integer not null check (session >= 1),
   week       integer,
   phase      integer,
   workout    text not null default '' check (length(workout) <= 100),
@@ -48,7 +48,7 @@ create table if not exists public.sessions (
 
 create table if not exists public.sets (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
-  session    integer not null check (session between 1 and 72),
+  session    integer not null check (session >= 1),
   exercise   text not null check (length(exercise) between 1 and 200),
   set_number integer not null check (set_number in (1, 2)),
   set_label  text not null default '' check (length(set_label) <= 100),
@@ -82,6 +82,20 @@ create table if not exists public.recovery (
   updated_at     timestamptz not null,
   primary key (user_id, date)
 );
+
+-- ---------- rules changed since the tables were first made ----------
+-- "create table if not exists" leaves an existing table as it is, so its rules are replaced here.
+-- Records are not touched. The current plan has no end, so sessions have no highest number any more.
+
+alter table public.settings drop constraint if exists settings_setting_check;
+alter table public.settings add constraint settings_setting_check
+  check (setting in ('start_date', 'plan_start_date', 'split_start_date', 'check_in_date', 'protein_target_g'));
+alter table public.sessions drop constraint if exists sessions_session_check;
+alter table public.sessions add constraint sessions_session_check check (session >= 1);
+-- Warm-up week: true or false once the app has sent it, empty for sessions saved before the tag existed.
+alter table public.sessions add column if not exists warm_up boolean;
+alter table public.sets drop constraint if exists sets_session_check;
+alter table public.sets add constraint sets_session_check check (session >= 1);
 
 -- ---------- the newest change wins ----------
 -- An older change never overwrites a newer one. It is skipped without an error.

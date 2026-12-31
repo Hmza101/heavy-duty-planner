@@ -20,7 +20,7 @@ insert into public.recovery (date, updated_at) values ('2026-01-02', '2026-01-02
 insert into storage.objects (bucket_id, name) values ('profile', '00000000-0000-4000-8000-00000000000a/photo.jpg');
 
 do $$
-declare t text; n integer;
+declare t text; n integer; refused boolean;
 begin
   foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery'] loop
     execute format('select count(*) from public.%I', t) into n;
@@ -31,6 +31,21 @@ begin
   if (select kcal from public.food where id = 'test') <> 100 then raise exception 'FAILED: an older change overwrote a newer one'; end if;
   update public.food set kcal = 200, updated_at = '2026-01-03T10:00:00.000Z' where id = 'test';
   if (select kcal from public.food where id = 'test') <> 200 then raise exception 'FAILED: a newer change was not saved'; end if;
+
+  -- The current plan: its two dates are saved, and its sessions go past 72 with no end.
+  insert into public.settings (setting, value, updated_at) values
+    ('split_start_date', '2027-01-04', now()), ('check_in_date', '2027-02-01', now());
+  insert into public.sessions (session, workout, updated_at) values (73, 'Chest and back', now()), (500, 'Legs and abs', now());
+  insert into public.sets (session, exercise, set_number, updated_at) values (73, 'Deadlift', 2, now()), (500, 'Leg Press', 2, now());
+  if (select warm_up from public.sessions where session = 1) is not null then raise exception 'FAILED: an old session should have no warm-up week tag yet'; end if;
+  update public.sessions set warm_up = true, updated_at = now() where session = 1;
+  if (select warm_up from public.sessions where session = 1) is not true then raise exception 'FAILED: the warm-up week tag was not saved'; end if;
+  refused := false;
+  begin
+    insert into public.sessions (session, updated_at) values (0, now());
+  exception when check_violation then refused := true;
+  end;
+  if not refused then raise exception 'FAILED: a session numbered 0 was saved'; end if;
 end $$;
 
 -- Signed in as B: A's records must be invisible and unchangeable.

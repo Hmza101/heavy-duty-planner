@@ -9,13 +9,21 @@ const WORKOUTS={
   'Full Body B':{name:'Full Body B',ex:FULL_B},
   Push:{name:'Push',ex:['Pec Deck','Incline Machine Press','Dumbbell Lateral Raise','Seated Dumbbell Shoulder Press','Triceps Pushdown']},
   Pull:{name:'Pull',ex:['Straight-Arm Pulldown','Lat Pulldown','Seated Cable Row','Reverse Pec Deck','Dumbbell Curl']},
-  Legs:{name:'Legs',ex:['Leg Extension','Leg Press','Leg Curl','Standing Calf Raise','Cable Crunch']}
+  Legs:{name:'Legs',ex:['Leg Extension','Leg Press','Leg Curl','Standing Calf Raise','Cable Crunch']},
+  // The current plan. into: exercises that go straight into the one after them, with no rest.
+  // The two palms-up pulldowns have their own names, so each keeps its own last weight and best lift.
+  'Chest and back':{name:'Chest and back',ex:['Pec Deck','Incline Machine Press','Straight-Arm Pulldown','Palms-Up Pulldown','Deadlift'],into:['Pec Deck','Straight-Arm Pulldown']},
+  'Legs and abs':{name:'Legs and abs',ex:['Leg Extension','Leg Press','Standing Calf Raise','Sit-Up'],into:['Leg Extension']},
+  'Shoulders and arms':{name:'Shoulders and arms',ex:['Dumbbell Lateral Raise','Rear Delt Raise','Palms-Up Pulldown (biceps)','Triceps Pushdown','Dips'],into:['Triceps Pushdown']}
 };
+const SPLIT=['Chest and back','Legs and abs','Shoulders and arms'];
 // True inside the Android app (the APK), false on the website.
 const IN_APK=!!(window.Capacitor&&window.Capacitor.isNativePlatform());
 const DAY=864e5;
-const OLD=36;                  // sessions 0-35 are the previous plan, kept as history
-const PLAN_START='2026-12-28'; // the current plan's first day, until the owner changes it
+const OLD=72;                   // sessions 0-71 are the two previous plans, kept as history
+const PLAN_START='2026-12-28';  // the push, pull, legs plan's first day
+const SPLIT_START='2027-01-04'; // the current plan's first day, until the owner changes it
+const CHECK_IN=28;              // days until the Dashboard asks whether to go on with the plan
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function iso(d){const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10);}
@@ -26,28 +34,49 @@ function diffDays(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T1
 // ---------- state ----------
 let S;
 let cur='home', selN=null, eatDate=today(), restDate=today();
-const blank=()=>({start:today(),planStart:today()>PLAN_START?today():PLAN_START,protein:150,sessions:{},food:{},recovery:{},profile:{}});
+function blank(){
+  const splitStart=today()>SPLIT_START?today():SPLIT_START;
+  return {start:today(),planStart:PLAN_START,splitStart,checkIn:addDays(splitStart,CHECK_IN),protein:150,sessions:{},food:{},recovery:{},profile:{}};
+}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
-  S.planStart=S.planStart||PLAN_START;S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};}
+  S.planStart=S.planStart||PLAN_START;S.splitStart=S.splitStart||SPLIT_START;S.checkIn=S.checkIn||addDays(S.splitStart,CHECK_IN);S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
   trackChanges();} // in sync.js: queues whatever changed for the database
 function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.sessions[n].sets=S.sessions[n].sets||{};return S.sessions[n];}
 
-// Both plans: 12 weeks, 3 sessions a week on days 0, 2, 4 of each week (a rest day between each).
+// Every plan: 3 sessions a week, on days 0, 2 and 4 of each week (a rest day between each).
 // Phase 1 = full body, learning. Phase 2 = Heavy Duty.
-// Previous plan (n 0-35): workouts A and B alternate, phase 1 is weeks 1-2.
-// Current plan (n 36-71): phase 1 is one full body week, then push, pull, legs.
+// First plan (n 0-35, 12 weeks): workouts A and B alternate, phase 1 is weeks 1-2.
+// Second plan (n 36-71, 12 weeks): phase 1 is one full body week, then push, pull, legs.
+// Current plan (n 72 and up, no end): chest and back, legs and abs, shoulders and arms.
+function sessionAt(n){ // session n, or null if there is no such session
+  if(!Number.isInteger(n)||n<0||n>9999)return null;
+  const from=n<36?0:n<OLD?36:OLD, i=n-from, w=Math.floor(i/3);
+  const [start,learning,workout]=n<36?[S.start,2,i%2?'B':'A']
+    :n<OLD?[S.planStart,1,i<3?(i%2?'Full Body B':'Full Body A'):['Push','Pull','Legs'][i%3]]
+    :[S.splitStart,0,SPLIT[i%3]];
+  return {n,no:i+1,week:w+1,phase:w<learning?1:2,date:addDays(start,w*7+[0,2,4][i%3]),workout};
+}
+// Warm-up week: a session that is not Heavy Duty. The owner's tick box in Train decides. Until it is used,
+// every session done from WARM_FROM to WARM_TO is tagged (by its planned date if it was not marked done).
+const WARM_FROM='2026-12-25', WARM_TO='2027-01-01';
+function isWarmUp(n,s=S.sessions[n]||{}){
+  if(typeof s.warmUp==='boolean')return s.warmUp;
+  const day=s.doneOn||sessionAt(n).date;
+  return day>=WARM_FROM&&day<=WARM_TO;
+}
+const warmTag=n=>isWarmUp(n)?' <span class="tag warn">Warm-up week</span>':'';
+// The current plan has no end, so it is listed up to the next check-in, always covering the
+// coming week and every session that has something logged.
+function planWeeks(){
+  const soon=addDays(today(),7), end=S.checkIn>soon?S.checkIn:soon;
+  const logged=Math.max(OLD-1,...Object.keys(S.sessions).map(Number).filter(sessionAt));
+  return Math.max(1,Math.ceil(diffDays(S.splitStart,end)/7),Math.ceil((logged-OLD+1)/3));
+}
 let made=[], madeFor='';
-function schedule(){ // every session of both plans, so schedule()[n] is session n
-  const key=S.start+' '+S.planStart;
-  if(key===madeFor)return made;
-  const plan=(from,start,learning,workout)=>[...Array(36)].map((_,i)=>{
-    const w=Math.floor(i/3);
-    return {n:from+i,no:i+1,week:w+1,phase:w<learning?1:2,date:addDays(start,w*7+[0,2,4][i%3]),workout:workout(i)};
-  });
-  made=[...plan(0,S.start,2,i=>i%2?'B':'A'),
-    ...plan(OLD,S.planStart,1,i=>i<3?(i%2?'Full Body B':'Full Body A'):['Push','Pull','Legs'][i%3])];
-  madeFor=key;
+function schedule(){ // the sessions of all plans, so schedule()[n] is session n
+  const count=OLD+planWeeks()*3, key=[S.start,S.planStart,S.splitStart,count].join(' ');
+  if(key!==madeFor){made=[...Array(count)].map((_,n)=>sessionAt(n));madeFor=key;}
   return made;
 }
 const currentPlan=()=>schedule().slice(OLD);
@@ -58,7 +87,7 @@ function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.d
 
 // ---------- Dashboard ----------
 const nextSession=()=>currentPlan().find(x=>x.date>=today()&&!(S.sessions[x.n]&&S.sessions[x.n].done))||null;
-const doneCount=()=>currentPlan().filter(x=>S.sessions[x.n]&&S.sessions[x.n].done).length;
+const doneCount=()=>currentPlan().filter(x=>S.sessions[x.n]&&S.sessions[x.n].done&&!isWarmUp(x.n)).length;
 function avgSleep(){
   const sl=[...Array(7)].map((_,i)=>S.recovery[addDays(today(),-i)]).filter(x=>x&&x.sleep).map(x=>+x.sleep);
   return sl.length?(sl.reduce((a,b)=>a+b,0)/sl.length).toFixed(1):'–';
@@ -76,26 +105,35 @@ function moveBars(){
     b.style.width=(barAt[b.dataset.bar]=b.dataset.to)+'%';
   });
 }
+// The check-in card. There is no other plan in the app yet, so switching only says what to do next.
+const SWITCH_TEXT='Tell Claude your new plan. This one keeps running until the new one is in the app.';
+let switching=false;
 function renderHome(){
-  const t=today(), total=currentPlan().length, done=doneCount(), next=nextSession();
-  const day=diffDays(S.planStart,t), week=Math.min(12,Math.floor(day/7)+1);
+  const t=today(), done=doneCount(), next=nextSession();
+  const day=diffDays(S.splitStart,t), week=Math.floor(day/7)+1;
   const {tk,tp,pct}=foodTotals(t), avg=avgSleep(), last=lastTrained();
   const weighed=Object.keys(S.recovery).filter(d=>S.recovery[d]&&S.recovery[d].weight).sort().pop();
   const when=next&&(next.date===t?'Today':next.date===addDays(t,1)?'Tomorrow':showDate(next.date,{weekday:'long',day:'numeric',month:'short'}));
   $('tab-home').innerHTML=`
+  ${t>=S.checkIn?`<div class="card">
+    <small>Check-in</small>
+    <h2 style="font-size:20px;margin:6px 0 4px">Continue this plan?</h2>
+    <div class="row" style="margin-top:12px"><button class="p" id="planGoOn">Continue the plan</button><button class="g" id="planSwitch">Switch to a new one</button></div>
+    <p class="muted" id="switchMsg" role="status" style="margin-bottom:0" ${switching?'':'hidden'}>${SWITCH_TEXT}</p>
+  </div>`:''}
   <div class="card go" data-open="${next?'train':'plan'}">
     <small>Next session</small>
     ${next?`<h2>${when} · ${WORKOUTS[next.workout].name}</h2>
-    <div class="muted">Session ${next.no} of ${total} · Week ${next.week}, Phase ${next.phase}</div>
+    <div class="muted">Session ${next.no} · Week ${next.week}</div>
     <button class="p" style="margin-top:12px">Open in Train</button>`
-    :`<h2>${done===total?'All sessions done':'No sessions left in the plan'}</h2>
+    :`<h2>All listed sessions done</h2>
     <button class="p" style="margin-top:12px">Open Plan</button>`}
   </div>
   <button class="card go" data-open="plan">
     <small>Programme progress</small>
     <div class="grid">
-      <div class="stat"><small>Sessions done</small><b>${done} / ${total}</b>${bar('sessions',done/total*100)}</div>
-      <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.planStart,{day:'numeric',month:'short'}):week+' / 12'}</b></div>
+      <div class="stat"><small>Sessions done</small><b>${done}</b></div>
+      <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.splitStart,{day:'numeric',month:'short'}):week}</b></div>
     </div>
   </button>
   <button class="card go" data-open="eat">
@@ -116,6 +154,8 @@ function renderHome(){
   moveBars();
 }
 $('tab-home').addEventListener('click',e=>{
+  if(e.target.id==='planGoOn'){S.checkIn=addDays(today(),CHECK_IN);switching=false;save();renderHome();return;}
+  if(e.target.id==='planSwitch'){switching=true;$('switchMsg').hidden=false;return;}
   const card=e.target.closest('[data-open]');if(!card)return;
   const next=nextSession(), tab=card.dataset.open;
   if(tab==='train'&&next)selN=next.n;
@@ -131,28 +171,35 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur==='ho
 function renderTrain(){
   const sch=currentPlan(),t=today();
   if(selN===null){const d=sch.find(s=>s.date===t)||sch.find(s=>s.date>t)||sch[sch.length-1];selN=d.n;}
-  const it=schedule()[selN], old=selN<OLD, s=S.sessions[selN]||{sets:{},done:false,note:''};
-  const labels=it.phase===1?['Set 1','Set 2']:['Warm-up','Working set'];
+  const it=sessionAt(selN), old=selN<OLD, s=S.sessions[selN]||{sets:{},done:false,note:''};
+  const w=WORKOUTS[it.workout], into=w.into||[];
+  // [which set in the data, its label]. The current plan logs only the working set, which is the second one.
+  const rows=!old?[[1,'Working set']]:it.phase===1?[[0,'Set 1'],[1,'Set 2']]:[[0,'Warm-up'],[1,'Working set']];
   const last=lastTrained();
   const gap=last?diffDays(last,t):null;
   const warn=(gap!==null&&gap<2&&!s.done)?`<span class="tag warn">Only ${gap} day(s) since your last completed session. Rest longer if you're still sore.</span>`:'';
-  const rx=it.phase===1
+  const rx=!old
+    ?'Heavy Duty: 1 working set per exercise, taken to momentary muscle failure. Use a weight you can control on every rep.'
+    :it.phase===1
     ?'Learning phase: 2 working sets per exercise, 8–10 reps, stopping about 2 reps short of failure. Priority is form and full range of motion.'
     :'Heavy Duty phase: 1 warm-up set, then 1 working set per exercise taken to momentary muscle failure. Use a weight you can control on every rep.';
-  const body=WORKOUTS[it.workout].ex.map(ex=>{
+  const exercise=ex=>{
     const v=s.sets[ex]||{}, pv=lastFor(ex,selN)||{};
     return `<div class="ex"><b>${esc(ex)}</b>
-      <div class="row" style="margin-top:8px">${labels.map((lb,i)=>`<div class="set">
+      <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${pv[i+'-w']!=null?'last '+esc(pv[i+'-w']):'kg'}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
         <input type="number" min="0" placeholder="${pv[i+'-r']!=null?'last '+esc(pv[i+'-r']):'reps'}" value="${esc(v[i+'-r']??'')}" data-ex="${esc(ex)}" data-k="${i}-r" style="width:110px">
         <span class="gap" style="width:12px"></span></div>`).join('')}
       </div></div>`;
-  }).join('');
+  };
+  const body=w.ex.map((ex,i)=>into.includes(ex)
+    ?`<div class="pair">${exercise(ex)}<div class="then">↓ Straight into, no rest</div>`
+    :exercise(ex)+(into.includes(w.ex[i-1])?'</div>':'')).join('');
   $('tab-train').innerHTML=`
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <div>${old?'<span class="tag warn">Previous plan</span> ':''}<b>Session ${it.no} of ${sch.length}</b> · ${it.date} · ${WORKOUTS[it.workout].name} · Week ${it.week}, Phase ${it.phase}</div>
+      <div>${old?'<span class="tag warn">Previous plan</span> ':''}<b>Session ${it.no}${old?' of 36':''}</b> · ${it.date} · ${WORKOUTS[it.workout].name} · Week ${it.week}${old?', Phase '+it.phase:''}${warmTag(selN)}</div>
       ${s.done?'<span class="tag done">Completed</span>':''}
     </div>
     <div class="row" style="margin-top:10px">
@@ -162,9 +209,11 @@ function renderTrain(){
     </div>
   </div>
   <div class="card">
+    ${old?'':'<p style="margin-top:0"><b>Warm-up:</b> 5 easy minutes on the bike or treadmill.</p>'}
     <p class="muted" style="margin-top:0">${rx}</p>
     ${body}
     <div style="margin-top:12px">${noteButton('train',s.note)}</div>
+    <label class="tick"><input type="checkbox" id="warmUp" ${isWarmUp(selN)?'checked':''}>Warm-up week, not Heavy Duty</label>
     <div class="row" style="margin-top:12px"><button class="p" id="doneBtn">${s.done?'Mark as not done':'Save and mark session done'}</button></div>
   </div>`;
 }
@@ -172,7 +221,10 @@ $('tab-train').addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();}
 });
-$('tab-train').addEventListener('change',e=>{if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}});
+$('tab-train').addEventListener('change',e=>{
+  if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}
+  if(e.target.id==='warmUp'){sess(selN).warmUp=e.target.checked;save();renderTrain();$('warmUp').focus({preventScroll:true});}
+});
 $('tab-train').addEventListener('click',e=>{
   if(e.target.id==='doneBtn'){const s=sess(selN);s.done=!s.done;s.doneOn=s.done?today():null;save();renderTrain();}
 });
@@ -249,23 +301,23 @@ function renderPlan(){
   const done=doneCount(), next=nextSession();
   $('tab-plan').innerHTML=`
   <div class="card row">
-    <label class="muted">Plan start date</label>${dateButton('startDay',S.planStart,'Plan start date')}
+    <label class="muted">Plan start date</label>${dateButton('startDay',S.splitStart,'Plan start date')}
     <span class="muted">Changing this shifts all dates. Logged data stays with each session number.</span>
   </div>
   <div class="card"><div class="grid">
-    <div class="stat"><small>Sessions done</small><b>${done} / ${sch.length}</b></div>
+    <div class="stat"><small>Sessions done</small><b>${done}</b></div>
     <div class="stat"><small>Next session</small><b>${next?next.date:'–'}</b></div>
-    <div class="stat"><small>Current phase</small><b>${next?(next.phase===1?'1: Full body':'2: Heavy Duty'):'–'}</b></div>
+    <div class="stat"><small>Next check-in</small><b>${S.checkIn}</b></div>
   </div></div>
   <div class="card"><table>
-    <tr><th>#</th><th>Date</th><th>Week</th><th>Phase</th><th>Workout</th><th>Status</th></tr>
+    <tr><th>#</th><th>Date</th><th>Week</th><th>Workout</th><th>Status</th></tr>
     ${sch.map(x=>{const s=S.sessions[x.n];const st=s&&s.done?'<span class="tag done">Done</span>':x.date<t?'<span class="tag warn">Missed?</span>':'<span class="tag">Upcoming</span>';
-      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${x.date}</td><td>${x.week}</td><td>${x.phase}</td><td>${WORKOUTS[x.workout].name}</td><td>${st}</td></tr>`;}).join('')}
+      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${x.date}</td><td>${x.week}</td><td>${WORKOUTS[x.workout].name}</td><td>${st}${s?warmTag(x.n):''}</td></tr>`;}).join('')}
   </table></div>
-  ${logged.length?`<details class="card"><summary>Previous plan</summary><table>
+  ${logged.length?`<details class="card"><summary>Previous plans</summary><table>
     <tr><th>#</th><th>Date</th><th>Workout</th><th>Status</th></tr>
     ${logged.map(x=>{const s=S.sessions[x.n];
-      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${s.doneOn||x.date}</td><td>${WORKOUTS[x.workout].name}</td><td>${s.done?'<span class="tag done">Done</span>':'<span class="tag">Not finished</span>'}</td></tr>`;}).join('')}
+      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${s.doneOn||x.date}</td><td>${WORKOUTS[x.workout].name}</td><td>${s.done?'<span class="tag done">Done</span>':'<span class="tag">Not finished</span>'}${warmTag(x.n)}</td></tr>`;}).join('')}
   </table></details>`:''}
   <div class="card row">
     ${IN_APK?'':'<button class="g" id="exp">Export backup (JSON)</button>'}
@@ -274,7 +326,7 @@ function renderPlan(){
   </div>`;
 }
 $('tab-plan').addEventListener('change',e=>{
-  if(e.target.id==='startDay'&&e.target.value){S.planStart=e.target.value;selN=null;save();renderPlan();}
+  if(e.target.id==='startDay'&&e.target.value){S.splitStart=e.target.value;S.checkIn=addDays(S.splitStart,CHECK_IN);selN=null;save();renderPlan();}
   if(e.target.id==='imp'&&e.target.files[0]){
     const rd=new FileReader();
     rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||typeof d!=='object'||Array.isArray(d))throw 0;
@@ -389,7 +441,7 @@ $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close()
 $('nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   $('menu').close();
-  if(cur==='train'&&selN<OLD)selN=null; // so Train never reopens on a session of the previous plan
+  if(cur==='train'&&selN<OLD)selN=null; // so Train never reopens on a session of a previous plan
   cur=b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   ['home','train','muscles','eat','rest','plan','profile','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
