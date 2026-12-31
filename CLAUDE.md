@@ -1,6 +1,6 @@
 # Heavy Duty Planner
 
-A phone-friendly planner for a 12-week Mike Mentzer Heavy Duty programme: one full body week, then push, pull, legs. It's an Android app (APK) that logs offline and saves its records to my Supabase database.
+A phone-friendly planner for a Mike Mentzer Heavy Duty programme: chest and back, legs and abs, shoulders and arms on Mon, Wed and Fri, one set to failure per exercise, with no end date. It's an Android app (APK) that logs offline and saves its records to my Supabase database.
 
 ## How I work with Claude
 - Ask me before every choice that isn't written down here: names, layouts, tools, libraries, accounts, settings. Don't pick a default for me.
@@ -34,5 +34,7 @@ Plain HTML, CSS and JavaScript, no framework or build step. Supabase (Free plan)
 
 ## Roadmap
 - Milestones 1-13 are done (list in the reference skill).
-- **Next: cardio machines**, the stationary bike and the treadmill. Where they go is still open, so ask me: their own cardio section, or inside the Muscle groups list, tagged as cardio, with the muscles they work.
+- **Milestone 14, the three Heavy Duty workouts**, is on the `heavy-duty-split` branch, waiting for my test.
+- The first cardio design (`cardio-section`, a cardio box after each session) is cancelled. Don't bring it back.
+- I give the next features one at a time: one branch and pull request each, which I test and merge before the next.
 - Ideas and parked items are not kept here. They live in my "Gym thoughts" doc. Load the `parked-ideas` skill to read them. Don't build any of them until I ask.

@@ -51,9 +51,11 @@ function recordsOf(state){
   const at=(o)=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object');
   if(isDate(state.start))add('settings',{setting:'start_date',value:state.start});
   if(isDate(state.planStart))add('settings',{setting:'plan_start_date',value:state.planStart});
+  if(isDate(state.splitStart))add('settings',{setting:'split_start_date',value:state.splitStart});
+  if(isDate(state.checkIn))add('settings',{setting:'check_in_date',value:state.checkIn});
   if(Number.isFinite(+state.protein))add('settings',{setting:'protein_target_g',value:+state.protein});
   for(const [key,s] of at(state.sessions)){
-    const it=schedule()[key];if(!it)continue;
+    const it=sessionAt(+key);if(!it)continue;
     add('sessions',{session:it.n+1,week:it.week,phase:it.phase,workout:it.workout,done:!!s.done,done_on:s.doneOn,note:s.note});
     for(const [exercise,v] of at(s.sets))for(const i of [0,1]){
       if(v[i+'-w']===undefined&&v[i+'-r']===undefined)continue;
@@ -81,10 +83,12 @@ function putRecord(table,r){
   if(table==='settings'){
     if(r.setting==='start_date'&&isDate(r.value)){if(S.start!==r.value){S.start=r.value;selN=null;}return true;}
     if(r.setting==='plan_start_date'&&isDate(r.value)){if(S.planStart!==r.value){S.planStart=r.value;selN=null;}return true;}
+    if(r.setting==='split_start_date'&&isDate(r.value)){if(S.splitStart!==r.value){S.splitStart=r.value;selN=null;}return true;}
+    if(r.setting==='check_in_date'&&isDate(r.value)){S.checkIn=r.value;return true;}
     if(r.setting==='protein_target_g'&&r.value!==''&&+r.value>=0){S.protein=+r.value;return true;}
     return false;
   }
-  if((table==='sessions'||table==='sets')&&!schedule()[r.session-1])return false;
+  if((table==='sessions'||table==='sets')&&!sessionAt(r.session-1))return false;
   if(table==='sessions')Object.assign(sess(r.session-1),{done:r.done,doneOn:r.done_on||null,note:r.note});
   if(table==='sets'){
     if(r.set_number!==1&&r.set_number!==2)return false;

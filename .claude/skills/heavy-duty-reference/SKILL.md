@@ -12,7 +12,7 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
 - `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
-- `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`
+- `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. `soon` shows an empty space until a drawing is added; `move` adds a moving picture, which is a GIF (`gif`) or else the start and finish drawings taking turns
 - `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. New ones also go in `PICTURES` in `sw.js`
 - `profile.js`: the Profile page and its progress records. Loaded after `app.js`
 - `sync.js`: the Settings screen, the queue of changes, and syncing with the database. Loaded last
@@ -55,20 +55,25 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 
 ## Plan logic
 
-- 12 weeks, 3 sessions a week on days 0, 2 and 4 of each week: 36 sessions. The default start is Monday 2026-12-28.
-- Week 1 is the learning phase: Full Body A, B, A, with Set 1 and Set 2. From week 2 it is Heavy Duty: Push, Pull, Legs, with Warm-up and Working set.
-- The previous plan (workouts A and B alternating, learning phase in weeks 1-2) is kept as history. It is sessions 0 to 35 in the data and the current plan is 36 to 71. The app shows both as 1 to 36.
-- The previous plan's logged sessions are in a folded list at the bottom of Plan. They do not count in the progress figures, but do fill in the last weights.
+- 3 sessions a week on days 0, 2 and 4 of each week: Chest and back, Legs and abs, Shoulders and arms. No end date. The default start is Monday 2027-01-04.
+- One working set to failure per exercise, saved as the second set. `into` in `WORKOUTS` marks an exercise that goes straight into the next with no rest. The 5-minute cardio warm-up is only a line of text.
+- The palms-up pulldown has two names, one per workout, so each keeps its own last weight and best lift (my choice).
+- Check-in (my choice): a Dashboard card, first 4 weeks after the start, with Continue or Switch. Continue changes nothing and shows the card again 4 weeks later. Switch only says to tell Claude the new plan, because there is no other plan yet. A new start date moves the check-in to 4 weeks after it.
+- `sessionAt(n)` works out any session. `schedule()` lists the plans up to the next check-in, always with the coming week and everything logged.
+- Two previous plans are kept as history, 12 weeks each, shown as 1 to 36. Sessions 0 to 35: workouts A and B alternating, learning phase in weeks 1-2. Sessions 36 to 71: one full body learning week, then Push, Pull, Legs. The learning phase has Set 1 and Set 2, the rest Warm-up and Working set. The current plan is 72 and up.
+- The previous plans' logged sessions are in a folded list at the bottom of Plan. They do not count in the progress figures, but do fill in the last weights.
 - Days since the last session count from the day it was marked done, not its planned date.
 
 ## Data
 
 The planner's records are in `localStorage` under `mentzer-planner-v1`:
 
-- `start`: the previous plan's start date, `YYYY-MM-DD`
-- `planStart`: the current plan's start date
+- `start`: the first plan's start date, `YYYY-MM-DD`
+- `planStart`: the second plan's (push, pull, legs) start date
+- `splitStart`: the current plan's start date
+- `checkIn`: the day the check-in card shows next
 - `protein`: daily protein target in grams
-- `sessions`: by session number, 0 to 71: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
+- `sessions`: by session number, from 0: `{sets, done, doneOn, note}`. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
 - `food`: by date, a list of `{id, meal, name, kcal, protein}`
 - `profile`: `{name, birth, height, target, hasPhoto, photo}`. `photo` is a 400-pixel square JPEG as text
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
@@ -93,7 +98,7 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 - Only I use the app. My account is made in the Supabase dashboard, and new sign-ups are turned off.
 - Every row has a `user_id`. Row Level Security lets an account see and change only its own rows; signed-out visitors get nothing.
 - Only the public key goes in the app. The secret key bypasses every rule; Settings refuses it.
-- Sessions are 1 to 72 in the database and 0 to 71 in the data; 37 to 72 are the current plan. Sets are 1 and 2 in the database and 0 and 1 in the app.
+- Sessions count from 1 in the database and from 0 in the data; the current plan is 73 and up in the database, with no highest number. Sets are 1 and 2 in the database and 0 and 1 in the app.
 - `updated_at` decides which change is newer. A trigger skips an older change without an error; the app notices because the row is left out of the reply.
 - Removing a food marks it `deleted`; the row stays.
 - The photo is a file in the private `profile` storage bucket, as `USER_ID/photo.jpg`. Changing it counts as a change to the profile record, which is how other devices notice. It is sent just before that record, after everything else, so a failing photo never holds up the rest.
@@ -115,3 +120,4 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
+14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards, and places for the moving pictures. Drawings still to come: `palms-up-pulldown`, `palms-up-pulldown-biceps`, `deadlift`, `rear-delt-raise`, `dips` and `sit-up`.

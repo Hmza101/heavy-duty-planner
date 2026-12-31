@@ -61,8 +61,8 @@ function renderProfile(){
   </div></div>
   <div class="card"><b>Weight towards target</b><div class="grid" id="weightStats" style="margin-top:10px">${weightStats()}</div></div>
   <div class="card"><b>Sessions completed</b><div class="grid" style="margin-top:10px">
-    <div class="stat"><small>This plan</small><b>${doneCount()} / ${currentPlan().length}</b></div>
-    <div class="stat"><small>Total, with the previous plan</small><b>${everDone}</b></div>
+    <div class="stat"><small>This plan</small><b>${doneCount()}</b></div>
+    <div class="stat"><small>Total, with the previous plans</small><b>${everDone}</b></div>
   </div></div>
   <div class="card"><b>Recent improvements</b>${better2?`<table>${better2}</table>`:'<p class="muted" style="margin-bottom:0">Exercises where your latest session beat the one before will show here.</p>'}</div>
   <div class="card"><b>Best lifts</b>${all.length?`<table>
