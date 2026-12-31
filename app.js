@@ -10,11 +10,12 @@ const WORKOUTS={
   Push:{name:'Push',ex:['Pec Deck','Incline Machine Press','Dumbbell Lateral Raise','Seated Dumbbell Shoulder Press','Triceps Pushdown']},
   Pull:{name:'Pull',ex:['Straight-Arm Pulldown','Lat Pulldown','Seated Cable Row','Reverse Pec Deck','Dumbbell Curl']},
   Legs:{name:'Legs',ex:['Leg Extension','Leg Press','Leg Curl','Standing Calf Raise','Cable Crunch']},
-  // The current plan. into: exercises that go straight into the one after them, with no rest.
+  // The current plan. reps: the target rep range of every exercise in the workout, shown in Train.
+  // into: exercises that go straight into the one after them, with no rest.
   // The two palms-up pulldowns have their own names, so each keeps its own last weight and best lift.
-  'Chest and back':{name:'Chest and back',ex:['Pec Deck','Incline Machine Press','Straight-Arm Pulldown','Palms-Up Pulldown','Deadlift'],into:['Pec Deck','Straight-Arm Pulldown']},
-  'Legs and abs':{name:'Legs and abs',ex:['Leg Extension','Leg Press','Standing Calf Raise','Sit-Up'],into:['Leg Extension']},
-  'Shoulders and arms':{name:'Shoulders and arms',ex:['Dumbbell Lateral Raise','Rear Delt Raise','Palms-Up Pulldown (biceps)','Triceps Pushdown','Dips'],into:['Triceps Pushdown']}
+  'Chest and back':{name:'Chest and back',reps:'6–10',ex:['Pec Deck','Incline Machine Press','Straight-Arm Pulldown','Palms-Up Pulldown','Deadlift'],into:['Pec Deck','Straight-Arm Pulldown']},
+  'Legs and abs':{name:'Legs and abs',reps:'12–20',ex:['Leg Extension','Leg Press','Standing Calf Raise','Sit-Up'],into:['Leg Extension']},
+  'Shoulders and arms':{name:'Shoulders and arms',reps:'6–10',ex:['Dumbbell Lateral Raise','Rear Delt Raise','Palms-Up Pulldown (biceps)','Triceps Pushdown','Dips'],into:['Triceps Pushdown']}
 };
 const SPLIT=['Chest and back','Legs and abs','Shoulders and arms'];
 // True inside the Android app (the APK), false on the website.
@@ -197,7 +198,7 @@ function renderTrain(){
     :'Heavy Duty phase: 1 warm-up set, then 1 working set per exercise taken to momentary muscle failure. Use a weight you can control on every rep.';
   const exercise=ex=>{
     const v=s.sets[ex]||{}, pv=lastFor(ex,selN)||{};
-    return `<div class="ex"><b>${esc(ex)}</b>
+    return `<div class="ex"><b>${esc(ex)}</b>${w.reps?` <span class="muted">· ${w.reps} reps</span>`:''}
       <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${pv[i+'-w']!=null?'last '+esc(pv[i+'-w']):'kg'}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
