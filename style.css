@@ -61,12 +61,8 @@ details[open] summary{margin-bottom:10px}
 .pics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pics figure{margin:0}
 .pics img{display:block;width:100%;aspect-ratio:320/220;background:var(--bg);border-radius:10px}
-/* A place for a drawing that is not made yet. */
-.pics .soon{display:flex;align-items:center;justify-content:center;aspect-ratio:320/220;padding:8px;border:2px dashed var(--line);border-radius:10px;color:var(--mute);font-size:13px;text-align:center}
-/* The moving picture: a GIF, or the start and finish drawings on top of each other, taking turns. */
+/* The moving picture, above the start and finish. */
 .pics .move{grid-column:1/-1;width:100%;max-width:420px;margin:0 auto}
-.loop{position:relative}
-.loop img+img{position:absolute;inset:0;opacity:0}
 .pics figcaption{margin-top:4px;color:var(--mute);font-size:13px}
 .pics b{color:var(--text)}
 .pics>b{grid-column:1/-1}
@@ -134,9 +130,6 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
   details[open]::details-content{height:auto}
   summary{transition:transform .12s ease-out,margin .22s ease-out}
   .fold>summary::after{transition:transform .22s ease-out}
-  /* The start and finish drawings taking turns. */
-  .loop img+img{animation:loop 2.4s ease-in-out infinite}
-  @keyframes loop{0%,25%{opacity:0}45%,75%{opacity:1}95%,100%{opacity:0}}
   /* Progress bars. */
   .bar div{transition:width .5s ease-out}
 }

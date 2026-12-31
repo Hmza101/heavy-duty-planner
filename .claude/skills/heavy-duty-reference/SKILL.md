@@ -12,8 +12,8 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
 - `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
-- `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. `soon` shows an empty space until a drawing is added; `move` adds a moving picture, which is a GIF (`gif`) or else the start and finish drawings taking turns
-- `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. New ones also go in `PICTURES` in `sw.js`
+- `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. `move` adds a moving picture (`NAME-move.svg`); a phone set to remove animations shows the finish drawing instead
+- `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. The six for the Heavy Duty workouts and the two moving ones were drawn by Claude Code in the same style, approved by me. New ones also go in `PICTURES` in `sw.js`, and moving ones in `MOVING`
 - `profile.js`: the Profile page and its progress records. Loaded after `app.js`
 - `sync.js`: the Settings screen, the queue of changes, and syncing with the database. Loaded last
 - `manifest.webmanifest`: the installed app's name, colours and icons
@@ -122,4 +122,4 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
-14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards, and places for the moving pictures, and the warm-up week tag. Drawings still to come: `palms-up-pulldown`, `palms-up-pulldown-biceps`, `deadlift`, `rear-delt-raise`, `dips` and `sit-up`.
+14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.
