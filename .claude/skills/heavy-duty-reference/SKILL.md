@@ -122,4 +122,4 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
-14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.
+14. **Three Heavy Duty workouts** (done, merged): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.

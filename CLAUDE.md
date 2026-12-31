@@ -33,8 +33,7 @@ A phone-friendly planner for a Mike Mentzer Heavy Duty programme: chest and back
 Plain HTML, CSS and JavaScript, no framework or build step. Supabase (Free plan) for the database and sign-in, through plain `fetch`. Capacitor 9 wraps it into the Android app, built by GitHub Actions. GitHub Pages serves `main` as the website.
 
 ## Roadmap
-- Milestones 1-13 are done (list in the reference skill).
-- **Milestone 14, the three Heavy Duty workouts**, is on the `heavy-duty-split` branch, waiting for my test.
+- Milestones 1-14 are done (list in the reference skill).
 - The first cardio design (`cardio-section`, a cardio box after each session) is cancelled. Don't bring it back.
 - I give the next features one at a time: one branch and pull request each, which I test and merge before the next.
 - Ideas and parked items are not kept here. They live in my "Gym thoughts" doc. Load the `parked-ideas` skill to read them. Don't build any of them until I ask.
