@@ -20,9 +20,10 @@ const COLUMNS={
   sets:{session:'number',exercise:'text',set_number:'number',set_label:'text',weight_kg:'number',reps:'number'},
   food:{id:'text',date:'text',meal:'text',name:'text',kcal:'number',protein_g:'number',deleted:'yesno'},
   recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'},
+  gym_days:{date:'text',session:'number',choice:'text'},
   profile:{name:'text',birth_date:'date',height_cm:'number',target_weight_kg:'number',has_photo:'yesno'} // one record
 };
-const UNIQUE={settings:['setting'],sessions:['session'],sets:['session','exercise','set_number'],food:['id'],recovery:['date'],profile:[]};
+const UNIQUE={settings:['setting'],sessions:['session'],sets:['session','exercise','set_number'],food:['id'],recovery:['date'],gym_days:['date'],profile:[]};
 const rowKey=table=>['user_id',...UNIQUE[table]];
 
 let known={};    // key -> {table, r: the record, at: when it changed, wait: 1 if the database does not have it yet}
@@ -47,6 +48,7 @@ function clean(table,raw){
   }
   return out;
 }
+const isAnswer=(n,choice)=>n>=OLD&&!!sessionAt(n)&&(choice==='going'||choice==='skipping');
 function recordsOf(state){
   const out={}, add=(table,raw)=>{const r=clean(table,raw);out[keyOf(table,r)]={table,r};};
   const at=(o)=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object');
@@ -67,6 +69,8 @@ function recordsOf(state){
     if(f&&f.id)add('food',{id:f.id,date,meal:f.meal,name:f.name,kcal:f.kcal,protein_g:f.protein,deleted:false});
   for(const [date,r] of at(state.recovery))if(isDate(date))
     add('recovery',{date,sleep_hours:r.sleep,water_litres:r.water,soreness:r.sore,body_weight_kg:r.weight,notes:r.notes});
+  for(const [date,g] of at(state.gymDays))if(isDate(date)&&isAnswer(g.n,g.choice))
+    add('gym_days',{date,session:g.n+1,choice:g.choice});
   const p=state.profile;
   if(p&&typeof p==='object'&&Object.keys(p).length) // an untouched profile must not overwrite the database's
     add('profile',{name:String(p.name??'').slice(0,100),birth_date:p.birth,height_cm:p.height,target_weight_kg:p.target,has_photo:!!p.hasPhoto});
@@ -111,6 +115,10 @@ function putRecord(table,r){
     if(!isDate(r.date))return false;
     S.recovery[r.date]={sleep:text(r.sleep_hours),water:text(r.water_litres),sore:text(r.soreness),weight:text(r.body_weight_kg),notes:r.notes};
   }
+  if(table==='gym_days'){
+    if(!isDate(r.date)||!isAnswer(r.session-1,r.choice))return false;
+    S.gymDays[r.date]={n:r.session-1,choice:r.choice};
+  }
   if(table==='profile'){
     Object.assign(S.profile,{name:r.name,birth:r.birth_date,height:text(r.height_cm),target:text(r.target_weight_kg),hasPhoto:r.has_photo});
     if(!r.has_photo)S.profile.photo='';
@@ -121,6 +129,7 @@ function putRecord(table,r){
 function dropRecord(table,r){
   if(table==='profile'){S.profile={};photoTodo('');}
   if(table==='recovery')delete S.recovery[r.date];
+  if(table==='gym_days')delete S.gymDays[r.date];
   if(table==='food')putRecord(table,{...r,deleted:true});
   if(table==='sets')putRecord(table,{...r,weight_kg:null,reps:null});
   if(table==='sessions')putRecord(table,{...r,done:false,done_on:'',note:'',warm_up:null});
@@ -312,6 +321,7 @@ function sync(readFirst){
 }
 // Never redraw under the owner's fingers.
 function renderWhenFree(){
+  refreshAsk(); // in app.js: the going or skipping pop-up
   const busy=document.activeElement&&document.activeElement.closest('main input,main select,#noteBox');
   const halfTyped=cur==='eat'&&['fName','fKcal','fProt'].some(id=>$(id)&&$(id).value);
   if(renderLater&&!busy&&!halfTyped&&cur!=='settings'){renderLater=false;renderCurrent();}

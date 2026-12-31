@@ -35,11 +35,11 @@ function diffDays(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T1
 let S;
 let cur='home', selN=null, eatDate=today(), restDate=today();
 function blank(){
-  const splitStart=today()>SPLIT_START?today():SPLIT_START;
-  return {start:today(),planStart:PLAN_START,splitStart,checkIn:addDays(splitStart,CHECK_IN),protein:150,sessions:{},food:{},recovery:{},profile:{}};
+  const splitStart=nextGymDay(today()>SPLIT_START?today():SPLIT_START);
+  return {start:today(),planStart:PLAN_START,splitStart,checkIn:addDays(splitStart,CHECK_IN),protein:150,sessions:{},food:{},recovery:{},profile:{},gymDays:{}};
 }
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
-  S.planStart=S.planStart||PLAN_START;S.splitStart=S.splitStart||SPLIT_START;S.checkIn=S.checkIn||addDays(S.splitStart,CHECK_IN);S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};}
+  S.planStart=S.planStart||PLAN_START;S.splitStart=S.splitStart||SPLIT_START;S.checkIn=S.checkIn||addDays(S.splitStart,CHECK_IN);S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};S.gymDays=S.gymDays||{};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
   trackChanges();} // in sync.js: queues whatever changed for the database
 function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.sessions[n].sets=S.sessions[n].sets||{};return S.sessions[n];}
@@ -49,6 +49,8 @@ function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.
 // First plan (n 0-35, 12 weeks): workouts A and B alternate, phase 1 is weeks 1-2.
 // Second plan (n 36-71, 12 weeks): phase 1 is one full body week, then push, pull, legs.
 // Current plan (n 72 and up, no end): chest and back, legs and abs, shoulders and arms.
+// The date and week here are where the session would be with no skipping. They never change, so the
+// records sent to the database do not either. schedule() has the real dates.
 function sessionAt(n){ // session n, or null if there is no such session
   if(!Number.isInteger(n)||n<0||n>9999)return null;
   const from=n<36?0:n<OLD?36:OLD, i=n-from, w=Math.floor(i/3);
@@ -66,18 +68,30 @@ function isWarmUp(n,s=S.sessions[n]||{}){
   return day>=WARM_FROM&&day<=WARM_TO;
 }
 const warmTag=n=>isWarmUp(n)?' <span class="tag warn">Warm-up week</span>':'';
-// The current plan has no end, so it is listed up to the next check-in, always covering the
-// coming week and every session that has something logged.
-function planWeeks(){
-  const soon=addDays(today(),7), end=S.checkIn>soon?S.checkIn:soon;
-  const logged=Math.max(OLD-1,...Object.keys(S.sessions).map(Number).filter(sessionAt));
-  return Math.max(1,Math.ceil(diffDays(S.splitStart,end)/7),Math.ceil((logged-OLD+1)/3));
-}
-let made=[], madeFor='';
+// ---------- gym days ----------
+// The current plan is a loop on Monday, Wednesday and Friday. The next workout is always the first one not
+// marked done. It stays next until it is done, so a skipped or forgotten day only moves it to the next gym day.
+// S.gymDays keeps the answers from the pop-up: by date, {n: the session, choice: 'going' or 'skipping'}.
+const isGymDay=d=>[1,3,5].includes(new Date(d+'T12:00:00').getDay());
+const nextGymDay=d=>{while(!isGymDay(d))d=addDays(d,1);return d;}; // d itself, if it is one
+const isDone=n=>!!(S.sessions[n]&&S.sessions[n].done);
+const weekOf=d=>Math.max(1,Math.floor(diffDays(S.splitStart,d)/7)+1);
+const answer=d=>(S.gymDays[d]||{}).choice;
 function schedule(){ // the sessions of all plans, so schedule()[n] is session n
-  const count=OLD+planWeeks()*3, key=[S.start,S.planStart,S.splitStart,count].join(' ');
-  if(key!==madeFor){made=[...Array(count)].map((_,n)=>sessionAt(n));madeFor=key;}
-  return made;
+  const list=[...Array(OLD)].map((_,n)=>sessionAt(n)), t=today(), soon=addDays(t,7);
+  // The current plan has no end. It is listed up to the next check-in, always with the coming week, the
+  // next session and everything logged.
+  const end=S.checkIn>soon?S.checkIn:soon, logged=Math.max(OLD-1,...Object.keys(S.sessions).map(Number).filter(sessionAt));
+  const free=answer(t)==='skipping'||lastTrained()===t?addDays(t,1):t; // the first day a workout can still be on
+  let day=nextGymDay(free>S.splitStart?free:S.splitStart), next=false;
+  for(let n=OLD;n<=logged||!next||day<end;n++){
+    const it=sessionAt(n);
+    if(isDone(n))it.date=S.sessions[n].doneOn||it.date;
+    else{it.date=day;day=nextGymDay(addDays(day,1));next=true;}
+    it.week=weekOf(it.date);
+    list.push(it);
+  }
+  return list;
 }
 const currentPlan=()=>schedule().slice(OLD);
 function lastFor(ex,n){for(let k=n-1;k>=0;k--){const x=S.sessions[k];if(x&&x.sets&&x.sets[ex]&&Object.keys(x.sets[ex]).length)return x.sets[ex];}return null;}
@@ -86,8 +100,8 @@ function lastFor(ex,n){for(let k=n-1;k>=0;k--){const x=S.sessions[k];if(x&&x.set
 function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.doneOn).map(x=>x.doneOn).sort().pop()||null;}
 
 // ---------- Dashboard ----------
-const nextSession=()=>currentPlan().find(x=>x.date>=today()&&!(S.sessions[x.n]&&S.sessions[x.n].done))||null;
-const doneCount=()=>currentPlan().filter(x=>S.sessions[x.n]&&S.sessions[x.n].done&&!isWarmUp(x.n)).length;
+const nextSession=()=>currentPlan().find(x=>!isDone(x.n));
+const doneCount=()=>currentPlan().filter(x=>isDone(x.n)&&!isWarmUp(x.n)).length;
 function avgSleep(){
   const sl=[...Array(7)].map((_,i)=>S.recovery[addDays(today(),-i)]).filter(x=>x&&x.sleep).map(x=>+x.sleep);
   return sl.length?(sl.reduce((a,b)=>a+b,0)/sl.length).toFixed(1):'–';
@@ -110,10 +124,10 @@ const SWITCH_TEXT='Tell Claude your new plan. This one keeps running until the n
 let switching=false;
 function renderHome(){
   const t=today(), done=doneCount(), next=nextSession();
-  const day=diffDays(S.splitStart,t), week=Math.floor(day/7)+1;
+  const day=diffDays(S.splitStart,t), going=answer(t)==='going'&&S.gymDays[t].n===next.n&&next.date===t;
   const {tk,tp,pct}=foodTotals(t), avg=avgSleep(), last=lastTrained();
   const weighed=Object.keys(S.recovery).filter(d=>S.recovery[d]&&S.recovery[d].weight).sort().pop();
-  const when=next&&(next.date===t?'Today':next.date===addDays(t,1)?'Tomorrow':showDate(next.date,{weekday:'long',day:'numeric',month:'short'}));
+  const when=next.date===t?'Today':next.date===addDays(t,1)?'Tomorrow':showDate(next.date,LONG_DAY);
   $('tab-home').innerHTML=`
   ${t>=S.checkIn?`<div class="card">
     <small>Check-in</small>
@@ -121,19 +135,17 @@ function renderHome(){
     <div class="row" style="margin-top:12px"><button class="p" id="planGoOn">Continue the plan</button><button class="g" id="planSwitch">Switch to a new one</button></div>
     <p class="muted" id="switchMsg" role="status" style="margin-bottom:0" ${switching?'':'hidden'}>${SWITCH_TEXT}</p>
   </div>`:''}
-  <div class="card go" data-open="${next?'train':'plan'}">
-    <small>Next session</small>
-    ${next?`<h2>${when} · ${WORKOUTS[next.workout].name}</h2>
+  <div class="card go" data-open="train">
+    <small>${going?"You're going today":'Next session'}</small>
+    <h2>${when} · ${WORKOUTS[next.workout].name}</h2>
     <div class="muted">Session ${next.no} · Week ${next.week}</div>
-    <button class="p" style="margin-top:12px">Open in Train</button>`
-    :`<h2>All listed sessions done</h2>
-    <button class="p" style="margin-top:12px">Open Plan</button>`}
+    <button class="p" style="margin-top:12px">${going?'Back to the session':'Open in Train'}</button>
   </div>
   <button class="card go" data-open="plan">
     <small>Programme progress</small>
     <div class="grid">
       <div class="stat"><small>Sessions done</small><b>${done}</b></div>
-      <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.splitStart,{day:'numeric',month:'short'}):week}</b></div>
+      <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.splitStart,{day:'numeric',month:'short'}):weekOf(t)}</b></div>
     </div>
   </button>
   <button class="card go" data-open="eat">
@@ -157,21 +169,21 @@ $('tab-home').addEventListener('click',e=>{
   if(e.target.id==='planGoOn'){S.checkIn=addDays(today(),CHECK_IN);switching=false;save();renderHome();return;}
   if(e.target.id==='planSwitch'){switching=true;$('switchMsg').hidden=false;return;}
   const card=e.target.closest('[data-open]');if(!card)return;
-  const next=nextSession(), tab=card.dataset.open;
-  if(tab==='train'&&next)selN=next.n;
+  const tab=card.dataset.open;
+  if(tab==='train')selN=nextSession().n;
   if(tab==='eat')eatDate=today();
   if(tab==='rest')restDate=today();
   document.querySelector(`nav [data-tab=${tab}]`).click();
   scrollTo(0,0);
 });
 // The app may have been left open since yesterday.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur==='home')renderHome();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(cur==='home')renderHome();askToday();});
 
 // ---------- Train ----------
 function renderTrain(){
   const sch=currentPlan(),t=today();
-  if(selN===null){const d=sch.find(s=>s.date===t)||sch.find(s=>s.date>t)||sch[sch.length-1];selN=d.n;}
-  const it=sessionAt(selN), old=selN<OLD, s=S.sessions[selN]||{sets:{},done:false,note:''};
+  if(selN===null)selN=(sch.find(x=>isDone(x.n)&&x.date===t)||nextSession()).n; // the one done today, or the next
+  const it=schedule()[selN]||sessionAt(selN), old=selN<OLD, s=S.sessions[selN]||{sets:{},done:false,note:''};
   const w=WORKOUTS[it.workout], into=w.into||[];
   // [which set in the data, its label]. The current plan logs only the working set, which is the second one.
   const rows=!old?[[1,'Working set']]:it.phase===1?[[0,'Set 1'],[1,'Set 2']]:[[0,'Warm-up'],[1,'Working set']];
@@ -299,20 +311,24 @@ function renderPlan(){
   const sch=currentPlan(),t=today();
   const logged=schedule().slice(0,OLD).filter(x=>{const s=S.sessions[x.n];return s&&(s.done||s.note||Object.keys(s.sets||{}).length);});
   const done=doneCount(), next=nextSession();
+  const rows=sch.map(x=>({date:x.date,row:`<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${x.date}</td><td>${x.week}</td><td>${WORKOUTS[x.workout].name}</td><td>${isDone(x.n)?'<span class="tag done">Done</span>':'<span class="tag">Upcoming</span>'}${S.sessions[x.n]?warmTag(x.n):''}</td></tr>`}));
+  // A skipped day, unless a workout was done that day after all.
+  for(const [d,g] of Object.entries(S.gymDays))if(g.choice==='skipping'&&!Object.values(S.sessions).some(s=>s.done&&s.doneOn===d))
+    rows.push({date:d,row:`<tr><td>–</td><td>${d}</td><td>${weekOf(d)}</td><td>${WORKOUTS[sessionAt(g.n).workout].name}</td><td><span class="tag warn">Skipped</span></td></tr>`});
+  rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   $('tab-plan').innerHTML=`
   <div class="card row">
     <label class="muted">Plan start date</label>${dateButton('startDay',S.splitStart,'Plan start date')}
-    <span class="muted">Changing this shifts all dates. Logged data stays with each session number.</span>
+    <span class="muted">The plan starts on the first Mon, Wed or Fri from this day. Changing it moves the workouts you have not done yet.</span>
   </div>
   <div class="card"><div class="grid">
     <div class="stat"><small>Sessions done</small><b>${done}</b></div>
-    <div class="stat"><small>Next session</small><b>${next?next.date:'–'}</b></div>
+    <div class="stat"><small>Next session</small><b>${next.date}</b></div>
     <div class="stat"><small>Next check-in</small><b>${S.checkIn}</b></div>
   </div></div>
   <div class="card"><table>
     <tr><th>#</th><th>Date</th><th>Week</th><th>Workout</th><th>Status</th></tr>
-    ${sch.map(x=>{const s=S.sessions[x.n];const st=s&&s.done?'<span class="tag done">Done</span>':x.date<t?'<span class="tag warn">Missed?</span>':'<span class="tag">Upcoming</span>';
-      return `<tr data-go="${x.n}" style="cursor:pointer"><td>${x.no}</td><td>${x.date}</td><td>${x.week}</td><td>${WORKOUTS[x.workout].name}</td><td>${st}${s?warmTag(x.n):''}</td></tr>`;}).join('')}
+    ${rows.map(x=>x.row).join('')}
   </table></div>
   ${logged.length?`<details class="card"><summary>Previous plans</summary><table>
     <tr><th>#</th><th>Date</th><th>Workout</th><th>Status</th></tr>
@@ -326,7 +342,7 @@ function renderPlan(){
   </div>`;
 }
 $('tab-plan').addEventListener('change',e=>{
-  if(e.target.id==='startDay'&&e.target.value){S.splitStart=e.target.value;S.checkIn=addDays(S.splitStart,CHECK_IN);selN=null;save();renderPlan();}
+  if(e.target.id==='startDay'&&e.target.value){S.splitStart=nextGymDay(e.target.value);S.checkIn=addDays(S.splitStart,CHECK_IN);selN=null;save();renderPlan();}
   if(e.target.id==='imp'&&e.target.files[0]){
     const rd=new FileReader();
     rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||typeof d!=='object'||Array.isArray(d))throw 0;
@@ -348,7 +364,7 @@ $('tab-plan').addEventListener('click',e=>{
 // ---------- calendar ----------
 // A date button works like a date box: it has a value, and sends "change" when a day is picked.
 const showDate=(s,o)=>new Date(s+'T12:00:00').toLocaleDateString(undefined,o);
-const DAY_MONTH_YEAR={day:'numeric',month:'short',year:'numeric'};
+const DAY_MONTH_YEAR={day:'numeric',month:'short',year:'numeric'}, LONG_DAY={weekday:'long',day:'numeric',month:'short'};
 function dateButton(id,value,label){return `<button type="button" class="date" id="${id}" value="${esc(value)}" aria-label="${label}, ${showDate(value,DAY_MONTH_YEAR)}">${showDate(value,DAY_MONTH_YEAR)}</button>`;}
 // The date of birth may be empty, and its calendar has lists to jump to a month and year.
 const birthButton=v=>`<button type="button" class="date" id="birthDay" value="${esc(v||'')}" aria-label="Date of birth">${v?showDate(v,DAY_MONTH_YEAR):'Choose'}</button>`;
@@ -435,6 +451,44 @@ function fitNote(){
 }
 if(window.visualViewport)for(const e of ['resize','scroll'])visualViewport.addEventListener(e,()=>{if($('noteBox').open)fitNote();});
 
+// ---------- today's workout ----------
+// On a gym day, opening the app asks: going or skipping? Closing it without an answer asks again next time.
+let askN; // the session the open pop-up is about
+function askable(){ // today's workout, or null if there is nothing to ask
+  const t=today(), next=nextSession();
+  return next.date===t&&!answer(t)?next:null;
+}
+function drawAsk(skip){
+  const x=askable(), name=WORKOUTS[x.workout].name;askN=x.n;
+  $('askBody').innerHTML=skip
+    ?`<h2>Skip today?</h2><p class="muted">${name} moves to ${showDate(nextGymDay(addDays(today(),1)),LONG_DAY)}. You can't undo this.</p>
+      <div class="row"><button class="p" data-ask="skipping">Skip today</button><button class="g" data-ask="back">Back</button></div>`
+    :`<h2>${name}</h2><p class="muted">Session ${x.no} · Week ${x.week}</p>
+      <div class="row"><button class="p" data-ask="going">Going</button><button class="g" data-ask="skip">Skipping</button></div>`;
+}
+function askToday(){
+  refreshAsk();
+  if(document.querySelector('dialog[open]')||!askable())return;
+  drawAsk();$('ask').showModal();
+}
+// The answer may arrive from another device, or the day may end, while the pop-up is open.
+function refreshAsk(){
+  if(!$('ask').open)return;
+  const x=askable();
+  if(!x)$('ask').close();else if(x.n!==askN)drawAsk();
+}
+$('ask').addEventListener('click',e=>{
+  const choice=e.target.dataset.ask, x=askable();
+  if(e.target===$('ask')||e.target.id==='askClose')return $('ask').close(); // the ✕, or a tap outside
+  if(!choice)return;
+  if(!x||x.n!==askN)return refreshAsk();
+  if(choice==='skip'||choice==='back'){drawAsk(choice==='skip');return;}
+  S.gymDays[today()]={n:x.n,choice};save();
+  $('ask').close();
+  if(choice==='going'){selN=x.n;document.querySelector('nav [data-tab=train]').click();scrollTo(0,0);}
+  else{renderLater=true;renderWhenFree();} // in sync.js: shows the new dates
+});
+
 // ---------- nav ----------
 $('menuBtn').addEventListener('click',()=>$('menu').showModal());
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close();}); // a tap outside the panel
@@ -451,11 +505,12 @@ function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscl
 
 load();
 renderHome();
+askToday();
 
 // ---------- installed app ----------
 // sw.js keeps a copy of the website on the device, so it opens with no internet. The APK has its files built in.
 if(!IN_APK&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
-// The phone's Back button: close the menu, calendar or note, then go to the Dashboard, then leave the app.
+// The phone's Back button: close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
 if(IN_APK){
   const phone=Capacitor.registerPlugin('App');
   phone.addListener('backButton',()=>{

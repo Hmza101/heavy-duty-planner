@@ -43,7 +43,7 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - The signing key is mine. It is in the repo secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, with my own copy outside this folder. Never commit it or ask for the password.
 - Android cloud backup is off, so the sign-in stays on the phone.
 - `IN_APK` in `app.js` is true inside the app. There, Export backup is hidden (my choice) and the service worker is not used.
-- The phone's Back button closes an open menu, calendar or note, then goes to the Dashboard, then leaves the app (my choice).
+- The phone's Back button closes an open menu, calendar, note or pop-up, then goes to the Dashboard, then leaves the app (my choice).
 - The app's storage is separate from the website's. Both sync with the same database.
 
 ## Publishing a new version of the website
@@ -55,11 +55,14 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 
 ## Plan logic
 
-- 3 sessions a week on days 0, 2 and 4 of each week: Chest and back, Legs and abs, Shoulders and arms. No end date. The default start is Monday 2027-01-04.
+- A loop of three workouts on Monday, Wednesday and Friday, always those days: Chest and back, Legs and abs, Shoulders and arms. No end date. The default start is Monday 2027-01-04; a start on another day moves to the next gym day.
+- Going or skipping (my choices): on a gym day a pop-up shows the next workout each time the app opens, until I answer or train. Going opens Train, and the Dashboard card says I'm going until the session is done. Skipping asks first and can't be undone. Closing the pop-up changes nothing.
+- The next workout is always the first one not marked done. Skipping, or not answering, moves it to the next gym day with everything after it, so no workout is lost. Plan shows a row for each skipped day, but not for days without an answer.
+- `schedule()` has the real dates and weeks of the current plan: the day a session was done, or the gym day it is on now. `sessionAt()` gives the dates and weeks as if nothing was ever skipped. The database's `week` comes from `sessionAt()`, so skipping never changes old records.
 - One working set to failure per exercise, saved as the second set. `into` in `WORKOUTS` marks an exercise that goes straight into the next with no rest. The 5-minute cardio warm-up is only a line of text.
 - The palms-up pulldown has two names, one per workout, so each keeps its own last weight and best lift (my choice).
 - Check-in (my choice): a Dashboard card, first 4 weeks after the start, with Continue or Switch. Continue changes nothing and shows the card again 4 weeks later. Switch only says to tell Claude the new plan, because there is no other plan yet. A new start date moves the check-in to 4 weeks after it.
-- `sessionAt(n)` works out any session. `schedule()` lists the plans up to the next check-in, always with the coming week and everything logged.
+- `schedule()` lists the plans up to the next check-in, always with the coming week, the next session and everything logged.
 - Two previous plans are kept as history, 12 weeks each, shown as 1 to 36. Sessions 0 to 35: workouts A and B alternating, learning phase in weeks 1-2. Sessions 36 to 71: one full body learning week, then Push, Pull, Legs. The learning phase has Set 1 and Set 2, the rest Warm-up and Working set. The current plan is 72 and up.
 - The previous plans' logged sessions are in a folded list at the bottom of Plan. They do not count in the progress figures, but do fill in the last weights.
 - Warm-up week tag (my choice): marks a session as not Heavy Duty. Sessions from 2026-12-25 to 2027-01-01 get it by themselves, by the day they were done, or their planned date if not marked done. The tick box in Train sets or removes it on any session. Tagged sessions count in the total on Profile and still give the last weights, but not in this plan's sessions done, best lifts or improvements.
@@ -78,6 +81,7 @@ The planner's records are in `localStorage` under `mentzer-planner-v1`:
 - `food`: by date, a list of `{id, meal, name, kcal, protein}`
 - `profile`: `{name, birth, height, target, hasPhoto, photo}`. `photo` is a 400-pixel square JPEG as text
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
+- `gymDays`: by date: `{n, choice}`, the session and `going` or `skipping`
 
 Three more keys belong to `sync.js`: `mentzer-planner-photo-v1` (whether the photo still has to be sent or fetched), `mentzer-planner-sync-v1` (the last known copy of each record, when it changed, and whether it is waiting to be sent) and `mentzer-planner-connection-v1` (the project URL, public key, email and sign-in passes, on the device only; never the password).
 
@@ -94,7 +98,7 @@ Three more keys belong to `sync.js`: `mentzer-planner-photo-v1` (whether the pho
 
 ## Database
 
-Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supabase/schema.sql` is the exact list.
+Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days` and `profile`; `supabase/schema.sql` is the exact list.
 
 - Only I use the app. My account is made in the Supabase dashboard, and new sign-ups are turned off.
 - Every row has a `user_id`. Row Level Security lets an account see and change only its own rows; signed-out visitors get nothing.
@@ -122,4 +126,5 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery` and `profile`; `supaba
 11. **Switch syncing** (done, merged): sign-in instead of the token, and records copied from the phone to Supabase.
 12. **Profile page** (done, merged): name and photo, date of birth and height, target weight, and progress records worked out from the logged sessions.
 13. **Test** (done, everything passed): on a test APK, before merging.
-14. **Three Heavy Duty workouts** (on the `heavy-duty-split` branch, waiting for my test): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.
+14. **Three Heavy Duty workouts** (done, merged): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.
+15. **Going or skipping** (on the `going-or-skipping` branch, waiting for my test): a pop-up on gym days, and a workout loop that moves instead of missing a workout.

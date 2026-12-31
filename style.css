@@ -72,10 +72,14 @@ nav svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
 .face svg{display:block;margin:20px auto;width:54px;height:54px;fill:none;stroke:var(--mute);stroke-width:1.5;stroke-linecap:round}
 /* The calendar, and the button that opens it. */
 button.date{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
-#cal{width:340px;max-width:calc(100vw - 24px);padding:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px}
-#cal::backdrop{background:rgba(0,0,0,.6)}
+#cal,#ask{width:340px;max-width:calc(100vw - 24px);padding:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px}
+#cal::backdrop,#ask::backdrop{background:rgba(0,0,0,.6)}
 .calHead,.calFoot{display:flex;justify-content:space-between;align-items:center}
 .calHead button{width:42px;height:42px;font-size:20px;line-height:1}
+/* The going or skipping pop-up. */
+#ask h2{font-size:20px;margin:6px 0 4px}
+#ask p{margin:0 0 16px}
+#ask .row button{flex:1;min-height:44px}
 #calDays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:10px 0;text-align:center}
 #calDays small{padding:6px 0}
 #calDays button{height:42px;padding:0;background:none;color:var(--text);border:1px solid transparent;border-radius:8px;font:inherit;cursor:pointer}
@@ -115,13 +119,13 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
   dialog::backdrop{opacity:0}
   dialog[open]::backdrop{opacity:1}
   #menu{transform:translateX(-100%)}
-  #cal{opacity:0;transform:scale(.94)}
+  #cal,#ask{opacity:0;transform:scale(.94)}
   #noteBox{opacity:0;transform:translateY(10px)}
-  #menu[open],#cal[open],#noteBox[open]{opacity:1;transform:none}
+  #menu[open],#cal[open],#ask[open],#noteBox[open]{opacity:1;transform:none}
   @starting-style{
     dialog[open]::backdrop{opacity:0}
     #menu[open]{transform:translateX(-100%)}
-    #cal[open]{opacity:0;transform:scale(.94)}
+    #cal[open],#ask[open]{opacity:0;transform:scale(.94)}
     #noteBox[open]{opacity:0;transform:translateY(10px)}
   }
   /* Folding cards. */
