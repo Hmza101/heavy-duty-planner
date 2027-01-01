@@ -61,6 +61,14 @@ begin
   exception when check_violation then refused := true;
   end;
   if not refused then raise exception 'FAILED: a day with 5 meals was saved'; end if;
+  if (select freshness from public.recovery where date = '2026-01-02') is not null then raise exception 'FAILED: a day without an answer should have no freshness'; end if;
+  insert into public.recovery (date, sleep_hours, freshness, updated_at) values ('2026-01-05', 7.5, 4, now());
+  refused := false;
+  begin
+    insert into public.recovery (date, freshness, updated_at) values ('2026-01-06', 6, now());
+  exception when check_violation then refused := true;
+  end;
+  if not refused then raise exception 'FAILED: a freshness of 6 was saved'; end if;
 end $$;
 
 -- Signed in as B: A's records must be invisible and unchangeable.

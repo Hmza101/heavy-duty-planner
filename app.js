@@ -123,10 +123,12 @@ function warmUpText(ex,n){
 // No gain twice in a row: a stall, so more rest. Two more with no gain: negatives or forced reps, but not in the
 // test month, the first 4 weeks of the plan. It is only text and changes nothing.
 const better=(a,b)=>a.kg>b.kg||(a.kg===b.kg&&a.reps>b.reps);
+function liftLogs(ex,n=Infinity){ // the sessions advice() looks at, oldest first: {n: the session, kg, reps}
+  return Object.keys(S.sessions).map(Number).filter(k=>k>=OLD&&k<n&&isDone(k)&&!isWarmUp(k)).sort((a,b)=>a-b)
+    .map(k=>{const v=(S.sessions[k].sets||{})[ex]||{};return {n:k,kg:+v['1-w']||0,reps:+v['1-r']||0};}).filter(x=>x.kg>0&&x.reps>0);
+}
 function advice(ex,n=Infinity){
-  const logs=Object.keys(S.sessions).map(Number).filter(k=>k>=OLD&&k<n&&isDone(k)&&!isWarmUp(k)).sort((a,b)=>a-b)
-    .map(k=>(S.sessions[k].sets||{})[ex]||{}).map(v=>({kg:+v['1-w']||0,reps:+v['1-r']||0})).filter(x=>x.kg>0&&x.reps>0);
-  const last=logs[logs.length-1];
+  const logs=liftLogs(ex,n), last=logs[logs.length-1];
   if(!last)return null;
   const top=+WORKOUTS[SPLIT.find(w=>WORKOUTS[w].ex.includes(ex))].reps.split('–')[1];
   if(last.reps>=top){
@@ -142,12 +144,12 @@ function advice(ex,n=Infinity){
 }
 function adviceLine(ex){
   const a=advice(ex,selN);
-  return a?`<div class="${a.up?'goUp':'stall'}">${a.text}</div>${a.up?'':bodyWeightLine()}`:'';
+  return a?`<div class="${a.up?'goUp':'stall'}">${a.text}</div>${a.up?'':nightBox(ex,selN)+bodyWeightLine()}`:'';
 }
 function adviceCard(){
   const list=SPLIT.flatMap(w=>WORKOUTS[w].ex).map(ex=>[ex,advice(ex)]).filter(([,a])=>a);
-  const rows=list.map(([ex,a])=>`<div class="advice"><span>${esc(ex)}</span><span class="${a.up?'goUp':'stall'}">${a.short}</span></div>`).join('');
-  return rows?`<button class="card go" data-open="train"><small>Progression</small>${rows}${list.some(([,a])=>!a.up)?bodyWeightLine():''}</button>`:'';
+  const rows=list.map(([ex,a])=>`<button type="button" class="advice" data-open="train"><span>${esc(ex)}</span><span class="${a.up?'goUp':'stall'}">${a.short}</span></button>${a.up?'':nightBox(ex)}`).join('');
+  return rows?`<div class="card go" data-open="train"><small>Progression</small>${rows}${list.some(([,a])=>!a.up)?bodyWeightLine():''}</div>`:'';
 }
 
 // ---------- monthly body weight ----------
@@ -186,6 +188,122 @@ function weighCard(){
   </form>`;
 }
 
+// ---------- morning check-in ----------
+// Hours slept and how fresh I feel, 1 to 5, kept with the day in S.recovery as sleep and fresh. Sleep is the same
+// value as Sleep (hours) in Rest. advice() never reads them: they are only shown next to a stall.
+const FULL_SLEEP=8, MAX_SLEEP=24; // hours: the circle is full at the first
+const sleptOn=d=>+(S.recovery[d]||{}).sleep||0;  // 0: no answer
+const freshOn=d=>+(S.recovery[d]||{}).fresh||0;  // 0: no answer
+const ring=()=>{
+  const h=sleptOn(today());
+  return `<span class="ring"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="70"/><circle cx="80" cy="80" r="70" pathLength="100" data-to="${Math.min(1,h/FULL_SLEEP)*100}" stroke-dasharray="${ringAt} 100"/></svg><b>${h?h+' h':'–'}</b></span>`;
+};
+let ringAt=0; // like barAt: the circle is drawn as it was, then glides to the new hours
+function moveRings(page){
+  page.querySelectorAll('.ring [data-to]').forEach(c=>{
+    c.getBoundingClientRect(); // makes the browser draw the old length first
+    c.setAttribute('stroke-dasharray',(ringAt=+c.dataset.to)+' 100');
+  });
+}
+// The Dashboard card. It asks until today is filled in, and opens the Sleep page.
+function sleepCard(){
+  const t=today(), f=freshOn(t);
+  return `<button type="button" class="card go" id="sleepOpen"><span class="mealHead"><b>How did you sleep?</b></span>
+    <span class="sleepRow">${ring()}<span>${sleptOn(t)||f
+      ?`<span class="muted">${f?'How fresh':'How fresh? No answer yet'}</span><span class="dots" role="img" aria-label="${f?f+' of 5':'No answer'}">${[1,2,3,4,5].map(k=>`<i class="${k<=f?'on':''}">${k}</i>`).join('')}</span>`
+      :'<span class="muted">Not filled in yet.<br>Tap to add it.</span>'}</span></span></button>`;
+}
+let sleepDay; // the day the Sleep page is showing, in case midnight passes
+function drawSleep(){
+  const t=sleepDay=today(), f=freshOn(t);
+  const days=Object.keys(S.recovery).filter(d=>d<=t&&(sleptOn(d)||freshOn(d)));
+  $('sleepBody').innerHTML=`<div class="card">
+    <h2>How long did you sleep?</h2>
+    <div class="sleepSet"><button type="button" class="g" data-sleep="-1" aria-label="Half an hour less">−</button><span role="status">${ring()}</span><button type="button" class="g" data-sleep="1" aria-label="Half an hour more">+</button></div>
+    <div class="muted sleepHint">Half an hour each tap</div>
+    <h2>How fresh do you feel?</h2>
+    <div class="stops">${[1,2,3,4,5].map(k=>`<button type="button" data-fresh="${k}" class="${k<=f?'on':''}" aria-pressed="${k===f}" aria-label="Fresh ${k} of 5">${k}</button>`).join('')}</div>
+    <div class="ends"><small>Worn out</small><small>Fresh</small></div>
+  </div>`+weekCards(days,week=>`<div class="weekDays nights">${week.map(d=>{
+    const h=sleptOn(d), k=freshOn(d);
+    return `<div class="${d>t?'later':''}" role="img" aria-label="${showDate(d,LONG_DAY)}: ${d>t?'not yet':`${h?'slept '+h+' hours':'no sleep logged'}, ${k?'fresh '+k+' of 5':'no freshness logged'}`}">
+      <b>${h||'–'}</b><div class="night"><i style="height:${Math.min(1,h/12)*100}%"></i></div>
+      <small>${showDate(d,{weekday:'short'})}</small><span class="${trainedOn(d)?'gym':''}">${+d.slice(8)}</span><em>${k||'–'}</em></div>`;}).join('')}</div>`)
+  +'<small>Top: hours slept. Orange number: how fresh, 1 to 5. A line under the date is a workout day.</small>';
+  moveRings($('sleepBody'));
+}
+// Half an hour up or down, from nothing. Below half an hour clears the hours.
+function stepSleep(up){
+  const h=sleptOn(today());
+  return up?Math.min(MAX_SLEEP,Math.floor(h*2+1)/2):Math.max(0,Math.ceil(h*2-1)/2);
+}
+$('sleepBody').addEventListener('click',e=>{
+  const b=e.target.closest('[data-sleep],[data-fresh]');if(!b)return;
+  const t=today();
+  if(sleepDay!==t){drawSleep();return;} // the page is from yesterday
+  const r=S.recovery[t]=S.recovery[t]||{}, k=+b.dataset.fresh;
+  if(k)r.fresh=k===freshOn(t)?null:k; // tapping the chosen one again clears it
+  else r.sleep=String(stepSleep(b.dataset.sleep==='1')||'');
+  save();drawSleep();
+  $('sleepBody').querySelector(k?`[data-fresh="${k}"]`:`[data-sleep="${b.dataset.sleep}"]`).focus({preventScroll:true});
+});
+$('sleepBack').addEventListener('click',()=>$('sleep').close());
+$('sleep').addEventListener('close',()=>{if(cur==='home')renderHome();renderWhenFree();});
+
+// ---------- a stall next to sleep ----------
+// The sessions of a stalled lift with no gain, and the ones in a row just before them where it went up. Each has the
+// sleep and freshness of its morning: the day it was marked done. Null if the lift is not stalled.
+function stallNights(ex,n){
+  const a=advice(ex,n);if(!a||a.up)return null;
+  const logs=liftLogs(ex,n).map(x=>{
+    const day=S.sessions[x.n].doneOn||sessionAt(x.n).date;
+    return {...x,day,sleep:sleptOn(day),fresh:freshOn(day)};
+  });
+  let i=logs.length-a.flat;const none=logs.slice(i), up=[];
+  for(i--;i>0&&better(logs[i],logs[i-1]);i--)up.unshift(logs[i]);
+  return {logs,none,up};
+}
+// Mornings without an answer are left out. Shown to one decimal. 0: no answer at all.
+function average(list,key){
+  const v=list.map(x=>x[key]).filter(x=>x>0);
+  return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:0;
+}
+function nightLines({none,up}){
+  const line=(name,which,list,kind)=>{
+    const h=average(list,'sleep'), f=average(list,'fresh');
+    return `<span class="nightLine ${kind}"><span><b class="${kind?'accent':''}">${name}</b> <small>${which}</small></span>
+      <span><small>Sleep</small> <span class="figure">${h?h+' h':'–'}</span><span class="nightBar"><i style="width:${Math.min(1,h/FULL_SLEEP)*100}%"></i></span></span>
+      <span><small>Fresh</small> <span class="figure">${f?f+' of 5':'–'}</span><span class="nightBar"><i style="width:${f/5*100}%"></i></span></span></span>`;
+  };
+  return `<span class="nightHead">Your average on the mornings of this lift</span>${line('No gain',`last ${none.length} sessions`,none,'')}${line('Going up',up.length===1?'the session before':`the ${up.length} sessions before`,up,'up')}`;
+}
+// The box under a stall, in Train and on the Dashboard. Only there once both lines have an answer.
+function nightBox(ex,n){
+  const s=stallNights(ex,n), any=list=>list.some(x=>x.sleep||x.fresh);
+  return s&&any(s.none)&&any(s.up)?`<button type="button" class="nightBox" data-lift="${esc(ex)}" ${n===undefined?'':`data-before="${n}"`}>${nightLines(s)}</button>`:'';
+}
+// The lift's own page: every session, newest first.
+let liftShown={}; // {ex, n: only the sessions before this one}
+function drawLift(){
+  const s=stallNights(liftShown.ex,liftShown.n);
+  if(!s){$('lift').close();return;} // no longer stalled, after a change on another device
+  const gain=(x,before)=>!before?['First session','']:!better(x,before)?['No gain','']
+    :[x.kg>before.kg?'More weight':`${x.reps-before.reps} more ${x.reps-before.reps===1?'rep':'reps'}`,'accent'];
+  $('liftName').textContent=liftShown.ex;
+  $('liftBody').innerHTML=`<div class="card">${nightLines(s)}</div>
+  <div class="card"><div class="liftRow"><span>Date</span><span>Lift</span><span>Sleep</span><span>Fresh</span></div>${s.logs.map((x,i)=>{
+    const [text,kind]=gain(x,s.logs[i-1]);
+    return `<div class="liftRow"><span>${showDate(x.day,{month:'short',day:'numeric'})}</span><span><span class="figure">${x.kg} kg × ${x.reps}</span><small class="${kind}">${text}</small></span><b class="figure">${x.sleep?x.sleep+' h':'–'}</b><b class="figure">${x.fresh||'–'}</b></div>`;
+  }).reverse().join('')}</div>
+  <small>Sleep and how fresh you felt on the morning of each session. A dash means you gave no answer that day.</small>`;
+}
+function openLift(box){
+  liftShown={ex:box.dataset.lift,n:box.dataset.before===undefined?undefined:+box.dataset.before};
+  drawLift();$('lift').showModal();$('liftBody').scrollTop=0;
+}
+$('liftBack').addEventListener('click',()=>$('lift').close());
+$('lift').addEventListener('close',()=>renderWhenFree());
+
 // The latest day a session was actually marked done (not its planned date).
 function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.doneOn).map(x=>x.doneOn).sort().pop()||null;}
 
@@ -221,6 +339,7 @@ function renderHome(){
     <p class="muted" id="switchMsg" role="status" style="margin-bottom:0" ${switching?'':'hidden'}>${SWITCH_TEXT}</p>
   </div>`:''}
   ${weighCard()}
+  ${sleepCard()}
   <div class="card go" data-open="train">
     <small>${going?"You're going today":'Next session'}</small>
     <h2>${when} · ${WORKOUTS[next.workout].name}</h2>
@@ -244,12 +363,14 @@ function renderHome(){
       <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b>${recoveryWeightLine(weighed)}</div>
     </div>
   </button>`;
-  moveBars();
+  moveBars();moveRings($('tab-home'));
 }
 $('tab-home').addEventListener('click',e=>{
   if(e.target.id==='planGoOn'){S.checkIn=addDays(today(),CHECK_IN);switching=false;save();renderHome();return;}
   if(e.target.id==='planSwitch'){switching=true;$('switchMsg').hidden=false;return;}
   if(e.target.closest('#mealsOpen')){drawMeals();$('meals').showModal();$('mealsBody').scrollTop=0;return;}
+  if(e.target.closest('#sleepOpen')){drawSleep();$('sleep').showModal();$('sleepBody').scrollTop=0;return;}
+  const box=e.target.closest('[data-lift]');if(box){openLift(box);return;}
   const stop=e.target.closest('[data-meals]');if(stop){tapMeals(stop);return;}
   const card=e.target.closest('[data-open]');if(!card)return;
   const tab=card.dataset.open;
@@ -266,7 +387,7 @@ $('tab-home').addEventListener('submit',e=>{ // the monthly weigh-in: saved as t
   weighTyped='';save();renderHome();
 });
 // The app may have been left open since yesterday.
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(cur==='home')renderHome();askToday();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(cur==='home')renderHome();if($('sleep').open)drawSleep();askToday();});
 
 // ---------- food check-ins ----------
 // Two answers a day, tapped and never worked out into anything: how many real meals, and whether I ate in the
@@ -298,16 +419,24 @@ function trainedOn(d){ // the session done on day d, or today's that was only as
   const n=done!==undefined?+done:d===today()&&typeof ateOn(d)==='boolean'?S.foodChecks[d].n:null;
   return n==null?null:sessionAt(n);
 }
-function drawMeals(){
+// The cards themselves, for the meals and the sleep history: back to the first of these days or the first workout.
+// inside gets the seven days of a week and gives what goes under its heading.
+function weekCards(answered,inside){
   const t=today(), monday=d=>addDays(d,-((new Date(d+'T12:00:00').getDay()+6)%7)), short={month:'short',day:'numeric'};
-  const answered=Object.keys(S.foodChecks).filter(d=>mealsOn(d)||typeof ateOn(d)==='boolean');
   const trained=Object.keys(S.sessions).filter(n=>n>=OLD&&isDone(n)&&S.sessions[n].doneOn).map(n=>S.sessions[n].doneOn);
   const first=monday([...answered,...trained,t].sort()[0]);
   let html='';
   for(let w=monday(t);w>=first;w=addDays(w,-7)){
     const days=[0,1,2,3,4,5,6].map(i=>addDays(w,i));
     html+=`<div class="card week"><b>${w===monday(t)?'This week':`${showDate(w,short)} to ${showDate(days[6],short)}`}</b>
-    <div class="weekDays">${days.map(d=>{
+    ${inside(days)}
+    </div>`;
+  }
+  return html;
+}
+function drawMeals(){
+  const t=today(), answered=Object.keys(S.foodChecks).filter(d=>mealsOn(d)||typeof ateOn(d)==='boolean');
+  $('mealsBody').innerHTML=weekCards(answered,days=>`<div class="weekDays">${days.map(d=>{
       const n=mealsOn(d);
       return `<div class="${d>t?'later':''}" role="img" aria-label="${showDate(d,LONG_DAY)}: ${d>t?'not yet':n?n+' of 4 meals eaten':'no answer'}">
         <div class="weekTick">${n===4?TICK:''}</div>
@@ -315,11 +444,9 @@ function drawMeals(){
         <small>${showDate(d,{weekday:'short'})}</small><span class="${trainedOn(d)?'gym':''}">${+d.slice(8)}</span></div>`;}).join('')}</div>
     ${days.map(d=>{
       const x=trainedOn(d), ate=ateOn(d);if(!x)return '';
-      const text=`<b class="${ate===true?'goUp':ate===false?'stall':'muted'}">${ate===true?'Yes':ate===false?'No':'No answer'}</b>`;
-      return `<div class="weekRow"><span>${showDate(d,{weekday:'short'})} · ${WORKOUTS[x.workout].name}</span><span class="muted">Ate before: ${d===t&&typeof ate==='boolean'?`<button type="button" class="g" data-ate="${d}" aria-label="Ate before: ${ate?'Yes':'No'}. Tap to change">${text}</button>`:text}</span></div>`;}).join('')}
-    </div>`;
-  }
-  $('mealsBody').innerHTML=html+'<small>Each block is one meal. A line under the date is a workout day.</small>';
+      const text=`<b class="${ate===true?'accent':ate===false?'':'muted'}">${ate===true?'Yes':ate===false?'No':'No answer'}</b>`;
+      return `<div class="weekRow"><span>${showDate(d,{weekday:'short'})} · ${WORKOUTS[x.workout].name}</span><span class="muted">Ate before: ${d===t&&typeof ate==='boolean'?`<button type="button" class="g" data-ate="${d}" aria-label="Ate before: ${ate?'Yes':'No'}. Tap to change">${text}</button>`:text}</span></div>`;}).join('')}`)
+    +'<small>Each block is one meal. A line under the date is a workout day.</small>';
 }
 $('mealsBack').addEventListener('click',()=>$('meals').close());
 $('meals').addEventListener('close',()=>renderWhenFree());
@@ -347,10 +474,11 @@ function renderTrain(){
     :it.phase===1
     ?'Learning phase: 2 working sets per exercise, 8–10 reps, stopping about 2 reps short of failure. Priority is form and full range of motion.'
     :'Heavy Duty phase: 1 warm-up set, then 1 working set per exercise taken to momentary muscle failure. Use a weight you can control on every rep.';
+  const stalled=ex=>{const a=advice(ex,selN);return !!a&&!a.up;}; // only advice: the button does the same
   const exercise=ex=>{
     const v=s.sets[ex]||{}, hint=(key,none)=>{const x=lastFor(ex,selN,key);return x!=null?'last '+esc(x):none;};
     return `<div class="ex">${old?`<b>${esc(ex)}</b>`:`<div class="exHead"><span><b>${esc(ex)}</b> <span class="muted">· ${w.reps} reps</span></span>
-      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>${adviceLine(ex)}${(w.warm||[]).includes(ex)?`<div class="muted" data-warm="${esc(ex)}">${warmUpText(ex,selN)}</div>`:''}`}
+      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="${stalled(ex)?'Train anyway: start':'Start'} the tempo counter for ${esc(ex)}">${stalled(ex)?'Train anyway':'Start'}</button></div>${adviceLine(ex)}${(w.warm||[]).includes(ex)?`<div class="muted" data-warm="${esc(ex)}">${warmUpText(ex,selN)}</div>`:''}`}
       <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${hint(i+'-w','kg')}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
@@ -396,6 +524,7 @@ $('tab-train').addEventListener('change',e=>{
   if(e.target.id==='warmUp'){sess(selN).warmUp=e.target.checked;save();renderTrain();$('warmUp').focus({preventScroll:true});}
 });
 $('tab-train').addEventListener('click',e=>{
+  const box=e.target.closest('[data-lift]');if(box){openLift(box);return;}
   if(e.target.id==='doneBtn'){const s=sess(selN);s.done=!s.done;s.doneOn=s.done?today():null;save();renderTrain();}
 });
 

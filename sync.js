@@ -19,7 +19,7 @@ const COLUMNS={
   sessions:{session:'number',week:'number',phase:'number',workout:'text',done:'yesno',done_on:'date',note:'text',warm_up:'maybe'},
   sets:{session:'number',exercise:'text',set_number:'number',set_label:'text',weight_kg:'number',reps:'number'},
   food:{id:'text',date:'text',meal:'text',name:'text',kcal:'number',protein_g:'number',deleted:'yesno'},
-  recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'},
+  recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text',freshness:'number'},
   gym_days:{date:'text',session:'number',choice:'text'},
   food_checks:{date:'text',meals:'number',ate_before:'maybe',session:'number'},
   profile:{name:'text',birth_date:'date',height_cm:'number',target_weight_kg:'number',has_photo:'yesno'} // one record
@@ -50,6 +50,7 @@ function clean(table,raw){
 }
 const isAnswer=(n,choice)=>n>=OLD&&!!sessionAt(n)&&(choice==='going'||choice==='skipping');
 const isMeals=v=>[1,2,3,4].includes(v);
+const isFresh=v=>[1,2,3,4,5].includes(v);
 function recordsOf(state){
   const out={}, add=(table,raw)=>{const r=clean(table,raw);out[keyOf(table,r)]={table,r};};
   const at=(o)=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object');
@@ -69,7 +70,7 @@ function recordsOf(state){
   for(const [date,list] of at(state.food))if(isDate(date)&&Array.isArray(list))for(const f of list)
     if(f&&f.id)add('food',{id:f.id,date,meal:f.meal,name:f.name,kcal:f.kcal,protein_g:f.protein,deleted:false});
   for(const [date,r] of at(state.recovery))if(isDate(date))
-    add('recovery',{date,sleep_hours:r.sleep,water_litres:r.water,soreness:r.sore,body_weight_kg:r.weight,notes:r.notes});
+    add('recovery',{date,sleep_hours:r.sleep,water_litres:r.water,soreness:r.sore,body_weight_kg:r.weight,notes:r.notes,freshness:isFresh(r.fresh)?r.fresh:null});
   for(const [date,g] of at(state.gymDays))if(isDate(date)&&isAnswer(g.n,g.choice))
     add('gym_days',{date,session:g.n+1,choice:g.choice});
   for(const [date,c] of at(state.foodChecks))if(isDate(date)) // a cleared day is sent too, with empty answers
@@ -116,7 +117,7 @@ function putRecord(table,r){
   }
   if(table==='recovery'){
     if(!isDate(r.date))return false;
-    S.recovery[r.date]={sleep:text(r.sleep_hours),water:text(r.water_litres),sore:text(r.soreness),weight:text(r.body_weight_kg),notes:r.notes};
+    S.recovery[r.date]={sleep:text(r.sleep_hours),water:text(r.water_litres),sore:text(r.soreness),weight:text(r.body_weight_kg),notes:r.notes,fresh:isFresh(r.freshness)?r.freshness:null};
   }
   if(table==='gym_days'){
     if(!isDate(r.date)||!isAnswer(r.session-1,r.choice))return false;
@@ -332,6 +333,8 @@ function renderWhenFree(){
   refreshAsk(); // in app.js: the going or skipping pop-up
   const busy=document.activeElement&&document.activeElement.closest('main input,main select,#noteBox');
   if(renderLater&&$('meals').open)drawMeals();
+  if(renderLater&&$('sleep').open)drawSleep();
+  if(renderLater&&$('lift').open)drawLift();
   if(renderLater&&!busy&&cur!=='settings'){renderLater=false;renderCurrent();}
 }
 
@@ -451,9 +454,10 @@ function readConn(){
 }
 function loadSync(){
   try{known=JSON.parse(localStorage.getItem(SYNC_KEY))||{};}catch(e){known={};}
-  // Records kept from before the warm-up week tag. Without this, every session would look just changed
-  // and could overwrite a newer copy in the database. pull() sends the tags instead.
+  // Records kept from before the warm-up week tag, or before freshness. Without this, every one would look just changed
+  // and could overwrite a newer copy in the database. pull() sends the tags instead; an old day has no freshness to send.
   for(const k of Object.values(known))if(k.table==='sessions'&&!('warm_up' in k.r))k.r.warm_up=isWarmUp(k.r.session-1);
+  for(const k of Object.values(known))if(k.table==='recovery'&&!('freshness' in k.r))k.r.freshness=null;
   conn=readConn();
 }
 loadSync();
