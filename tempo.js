@@ -62,7 +62,7 @@ function startTempo(ex){
   $('tempoName').textContent=ex;
   $('tempoTarget').textContent=`Target ${WORKOUTS[sessionAt(selN).workout].reps} reps`;
   $('tempoVoice').classList.add('hidden');
-  $('tempoStop').classList.remove('hidden');$('tempoEnd').classList.add('hidden');
+  $('tempoStop').classList.remove('hidden');$('tempoClose').classList.add('hidden');
   if(!beeper&&window.AudioContext)beeper=new AudioContext();
   if(beeper)beeper.resume().catch(()=>{});
   $('tempo').showModal();$('tempoStop').focus();
@@ -77,16 +77,23 @@ function tick(k){
   drawTempo(step.big,step.small);
   tempo.timer=setTimeout(()=>tick(Math.max(k+1,Math.floor((performance.now()-tempo.from)/1000))),tempo.from+(k+1)*1000-performance.now());
 }
-// Stops the count and shows the result. Returns false if it was not counting.
+// Stops the count, shows the result and fills in the reps. Returns false if it was not counting.
 function stopTempo(){
   if(!tempo.on)return false;
   tempo.on=false;clearTimeout(tempo.timer);
   hush();letSleep();if(beeper)beeper.suspend().catch(()=>{});
   drawTempo('Stopped','');
-  $('tempoStop').classList.add('hidden');$('tempoEnd').classList.remove('hidden');
-  $('tempoUse').classList.toggle('hidden',!tempo.reps); // nothing to fill in
-  $('tempoUse').textContent=`Use this number (${tempo.reps})`;
+  $('tempoStop').classList.add('hidden');$('tempoClose').classList.remove('hidden');
+  if(tempo.reps)fillReps();
   return true;
+}
+// Puts the reps in the exercise's reps box, over any number already there, and saves them.
+function fillReps(){
+  const sets=sess(tempo.n).sets, reps=String(tempo.reps);
+  (sets[tempo.ex]=sets[tempo.ex]||{})['1-r']=reps; // the working set is the second one
+  save();
+  const box=[...document.querySelectorAll('#tab-train [data-k="1-r"]')].find(x=>x.dataset.ex===tempo.ex);
+  if(box&&selN===tempo.n)box.value=reps;
 }
 // Back: the first one stops the count, the next one closes the page.
 function backFromTempo(){if(!stopTempo())$('tempo').close();}
@@ -99,12 +106,4 @@ $('tempoBack').addEventListener('click',backFromTempo);
 $('tempoClose').addEventListener('click',()=>$('tempo').close());
 $('tempo').addEventListener('cancel',e=>{e.preventDefault();backFromTempo();}); // the Esc key
 $('tempo').addEventListener('close',()=>{stopTempo();renderWhenFree();}); // in sync.js: shows anything that arrived meanwhile
-$('tempoUse').addEventListener('click',()=>{
-  const sets=sess(tempo.n).sets, reps=String(tempo.reps);
-  (sets[tempo.ex]=sets[tempo.ex]||{})['1-r']=reps; // the working set is the second one
-  save();
-  const box=[...document.querySelectorAll('#tab-train [data-k="1-r"]')].find(x=>x.dataset.ex===tempo.ex);
-  if(box&&selN===tempo.n)box.value=reps;
-  $('tempo').close();
-});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTempo();});

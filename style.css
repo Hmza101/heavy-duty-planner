@@ -115,7 +115,6 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .tempoFoot button{display:block;width:100%;min-height:64px;font-size:20px}
 .tempoFoot .hidden{display:none}
 #tempoStop{min-height:136px;font-size:28px}
-#tempoClose{margin-top:8px}
 /* Movement. All of it is off when the phone is set to remove animations. Older phones skip what they do not know. */
 @media(prefers-reduced-motion:no-preference){
   /* Buttons and cards shrink a little while pressed. */
