@@ -11,6 +11,7 @@ nav{display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:
 nav button{display:flex;align-items:center;gap:12px;text-align:left;background:none;border:1px solid var(--line);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
 nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 main{padding:20px;max-width:920px;margin:auto}
+html:has(dialog[open]){overflow:hidden} /* the page behind an open one stays still and shows no scroll bar */
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 input,select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
@@ -98,8 +99,8 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance
 /* A note: its start on the page, and the full-screen page it opens. */
 button.note{display:block;width:100%;min-height:60px;padding:10px 12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;font:inherit;text-align:left;cursor:pointer}
 .note span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
-#noteBox,#tempo,#meals,#sleep,#lift{position:fixed;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
-#noteBox[open],#tempo[open],#meals[open],#sleep[open],#lift[open]{display:flex;flex-direction:column}
+#noteBox,#tempo,#meals,#sleep,#lift{position:fixed;flex-direction:column;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
+#noteBox[open],#tempo[open],#meals[open],#sleep[open],#lift[open]{display:flex}
 .noteHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .noteHead button{width:42px;height:42px;font-size:20px;line-height:1}
 #noteText{flex:1;min-height:0;width:100%;padding:16px;border:0;border-radius:0;outline:0;resize:none;font-size:17px;line-height:1.5}
@@ -161,12 +162,19 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .sleepSet .ring b{font-size:34px}
 .sleepSet button{flex:none;width:60px;height:60px;padding:0;border-radius:50%;border-color:#5b6577;font-size:28px;line-height:1}
 .sleepHint{max-width:420px;margin-bottom:18px;text-align:center;font-size:13px}
+.sleepSet>b{font-size:34px}
 .ends{display:flex;justify-content:space-between;max-width:420px;margin-top:8px}
 .nights b{font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .nights .night{display:flex;align-items:flex-end;width:26px;height:60px;border-radius:4px;overflow:hidden;background:var(--line)}
 .nights .night i{width:100%;background:var(--acc)}
 .nights .later .night{opacity:.45}
 .nights em{color:var(--acc);font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#sleepBody .note{margin-top:10px}
+#sleepBody .ends+h2{margin-top:20px}
+#sleepBody .sleepHint:last-child{margin-bottom:0}
+.dayNote{display:grid;grid-template-columns:34px 54px minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.dayNote .figure{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.dayNote .muted{white-space:pre-line;overflow-wrap:anywhere}
 /* A stall next to sleep: the box with two lines of bars, and the lift's own page. */
 button.advice{width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 button.nightBox{display:block;width:100%;margin-top:10px;padding:12px;background:var(--bg);color:inherit;border:0;border-radius:10px;font:inherit;text-align:left;cursor:pointer}

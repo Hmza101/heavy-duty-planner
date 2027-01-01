@@ -53,7 +53,7 @@ function renderProfile(){
   <div class="card"><b>Body details</b><div class="grid" style="margin-top:10px">
     <div class="stat"><small>Date of birth</small><div style="margin-top:4px">${birthButton(p.birth)}</div></div>
     ${number('height','Height (cm)','0.5')}
-    <div class="stat"><small>Current weight, from Rest</small><b>${latest?latest+' kg':'–'}</b></div>
+    <label class="stat"><small>Current weight (kg)</small><input type="number" min="0" step="0.1" id="weightNow" value="${latest||''}" style="width:100%"></label>
   </div></div>
   <div class="card"><b>Goals</b><div class="grid" style="margin-top:10px">
     ${number('target','Target weight (kg)','0.1')}
@@ -71,11 +71,17 @@ function renderProfile(){
   </table>`:'<p class="muted" style="margin-bottom:0">Your heaviest set for each exercise will show here, without warm-up week sessions.</p>'}</div>`;
 }
 $('tab-profile').addEventListener('input',e=>{
+  if(e.target.id==='weightNow'){ // saved as today's body weight
+    (S.recovery[today()]=S.recovery[today()]||{}).weight=e.target.value;save();
+    $('weightStats').innerHTML=weightStats();
+    return;
+  }
   const k=e.target.dataset.p;if(!k)return;
   S.profile[k]=e.target.value;save();
   if(k==='target')$('weightStats').innerHTML=weightStats();
 });
 $('tab-profile').addEventListener('change',async e=>{
+  if(e.target.id==='weightNow'&&!e.target.value)e.target.value=weights().pop()||''; // emptied: back to the one before
   if(e.target.id==='birthDay'){S.profile.birth=e.target.value;save();renderProfile();}
   if(e.target.id==='photoFile'&&e.target.files[0]){
     try{setPhoto(await shrink(e.target.files[0]));}

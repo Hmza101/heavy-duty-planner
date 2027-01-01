@@ -35,7 +35,7 @@ function diffDays(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T1
 
 // ---------- state ----------
 let S;
-let cur='home', selN=null, restDate=today();
+let cur='home', selN=null;
 function blank(){
   const splitStart=nextGymDay(today()>SPLIT_START?today():SPLIT_START);
   return {start:today(),planStart:PLAN_START,splitStart,checkIn:addDays(splitStart,CHECK_IN),protein:150,sessions:{},food:{},recovery:{},profile:{},gymDays:{},foodChecks:{}};
@@ -153,7 +153,7 @@ function adviceCard(){
 }
 
 // ---------- monthly body weight ----------
-// A log only: nothing above reads it. A month's weight is the first one logged in Rest that month, up to today.
+// A log only: nothing above reads it. A month's weight is the first one logged that month, up to today.
 // month: 'YYYY-MM'.
 const weighDays=()=>Object.keys(S.recovery).filter(d=>d<=today()&&+(S.recovery[d]||{}).weight>0).sort();
 function monthWeight(month){
@@ -189,11 +189,14 @@ function weighCard(){
 }
 
 // ---------- morning check-in ----------
-// Hours slept and how fresh I feel, 1 to 5, kept with the day in S.recovery as sleep and fresh. Sleep is the same
-// value as Sleep (hours) in Rest. advice() never reads them: they are only shown next to a stall.
+// Hours slept, how fresh I feel from 1 to 5, litres of water and a note, kept with the day I woke up in S.recovery as
+// sleep, fresh, water and notes. Only today can be changed. advice() never reads them: sleep and fresh are only
+// shown next to a stall.
 const FULL_SLEEP=8, MAX_SLEEP=24; // hours: the circle is full at the first
 const sleptOn=d=>+(S.recovery[d]||{}).sleep||0;  // 0: no answer
 const freshOn=d=>+(S.recovery[d]||{}).fresh||0;  // 0: no answer
+const waterOn=d=>+(S.recovery[d]||{}).water||0;  // 0: nothing logged
+const feltOn=d=>(S.recovery[d]||{}).notes||'';
 const ring=()=>{
   const h=sleptOn(today());
   return `<span class="ring"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="70"/><circle cx="80" cy="80" r="70" pathLength="100" data-to="${Math.min(1,h/FULL_SLEEP)*100}" stroke-dasharray="${ringAt} 100"/></svg><b>${h?h+' h':'–'}</b></span>`;
@@ -216,7 +219,7 @@ function sleepCard(){
 let sleepDay; // the day the Sleep page is showing, in case midnight passes
 function drawSleep(){
   const t=sleepDay=today(), f=freshOn(t);
-  const days=Object.keys(S.recovery).filter(d=>d<=t&&(sleptOn(d)||freshOn(d)));
+  const days=Object.keys(S.recovery).filter(d=>d<=t&&(sleptOn(d)||freshOn(d)||waterOn(d)||feltOn(d)));
   $('sleepBody').innerHTML=`<div class="card">
     <h2>How long did you sleep?</h2>
     <div class="sleepSet"><button type="button" class="g" data-sleep="-1" aria-label="Half an hour less">−</button><span role="status">${ring()}</span><button type="button" class="g" data-sleep="1" aria-label="Half an hour more">+</button></div>
@@ -224,11 +227,18 @@ function drawSleep(){
     <h2>How fresh do you feel?</h2>
     <div class="stops">${[1,2,3,4,5].map(k=>`<button type="button" data-fresh="${k}" class="${k<=f?'on':''}" aria-pressed="${k===f}" aria-label="Fresh ${k} of 5">${k}</button>`).join('')}</div>
     <div class="ends"><small>Worn out</small><small>Fresh</small></div>
+    <h2>How do you feel?</h2>
+    ${noteButton('feel',feltOn(t))}
+  </div>
+  <div class="card">
+    <h2>Water today</h2>
+    <div class="sleepSet"><button type="button" class="g" data-water="-1" aria-label="A quarter litre less">−</button><b role="status">${waterOn(t)?waterOn(t)+' L':'–'}</b><button type="button" class="g" data-water="1" aria-label="A quarter litre more">+</button></div>
+    <div class="muted sleepHint">A quarter litre each tap</div>
   </div>`+weekCards(days,week=>`<div class="weekDays nights">${week.map(d=>{
     const h=sleptOn(d), k=freshOn(d);
     return `<div class="${d>t?'later':''}" role="img" aria-label="${showDate(d,LONG_DAY)}: ${d>t?'not yet':`${h?'slept '+h+' hours':'no sleep logged'}, ${k?'fresh '+k+' of 5':'no freshness logged'}`}">
       <b>${h||'–'}</b><div class="night"><i style="height:${Math.min(1,h/12)*100}%"></i></div>
-      <small>${showDate(d,{weekday:'short'})}</small><span class="${trainedOn(d)?'gym':''}">${+d.slice(8)}</span><em>${k||'–'}</em></div>`;}).join('')}</div>`)
+      <small>${showDate(d,{weekday:'short'})}</small><span class="${trainedOn(d)?'gym':''}">${+d.slice(8)}</span><em>${k||'–'}</em></div>`;}).join('')}</div>${week.filter(d=>d<=t&&(waterOn(d)||feltOn(d))).map(d=>`<div class="dayNote"><span>${showDate(d,{weekday:'short'})}</span><span class="figure">${waterOn(d)?waterOn(d)+' L':'–'}</span><span class="muted">${esc(feltOn(d))}</span></div>`).join('')}`)
   +'<small>Top: hours slept. Orange number: how fresh, 1 to 5. A line under the date is a workout day.</small>';
   moveRings($('sleepBody'));
 }
@@ -238,14 +248,16 @@ function stepSleep(up){
   return up?Math.min(MAX_SLEEP,Math.floor(h*2+1)/2):Math.max(0,Math.ceil(h*2-1)/2);
 }
 $('sleepBody').addEventListener('click',e=>{
-  const b=e.target.closest('[data-sleep],[data-fresh]');if(!b)return;
+  const b=e.target.closest('[data-sleep],[data-fresh],[data-water],[data-note]');if(!b)return;
   const t=today();
   if(sleepDay!==t){drawSleep();return;} // the page is from yesterday
-  const r=S.recovery[t]=S.recovery[t]||{}, k=+b.dataset.fresh;
-  if(k)r.fresh=k===freshOn(t)?null:k; // tapping the chosen one again clears it
-  else r.sleep=String(stepSleep(b.dataset.sleep==='1')||'');
+  if(b.dataset.note){openNote('feel',t);return;}
+  const r=S.recovery[t]=S.recovery[t]||{}, [kind,v]=Object.entries(b.dataset)[0];
+  if(kind==='fresh')r.fresh=+v===freshOn(t)?null:+v; // tapping the chosen one again clears it
+  if(kind==='sleep')r.sleep=String(stepSleep(v==='1')||'');
+  if(kind==='water')r.water=String(Math.max(0,Math.round((waterOn(t)+v*.25)*100)/100)||'');
   save();drawSleep();
-  $('sleepBody').querySelector(k?`[data-fresh="${k}"]`:`[data-sleep="${b.dataset.sleep}"]`).focus({preventScroll:true});
+  $('sleepBody').querySelector(`[data-${kind}="${v}"]`).focus({preventScroll:true});
 });
 $('sleepBack').addEventListener('click',()=>$('sleep').close());
 $('sleep').addEventListener('close',()=>{if(cur==='home')renderHome();renderWhenFree();});
@@ -355,14 +367,14 @@ function renderHome(){
     </div>
   </button>
   <div class="card" id="mealCard">${mealCard()}</div>
-  <button class="card go" data-open="rest">
+  <div class="card">
     <small>Recovery</small>
-    <div class="grid">
+    <div class="grid" style="margin-top:10px">
       <div class="stat"><small>Days since last completed session</small><b>${last?diffDays(last,t):'–'}</b></div>
       <div class="stat"><small>Avg sleep, last 7 days</small><b>${avg}${avg!=='–'?' h':''}</b></div>
       <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b>${recoveryWeightLine(weighed)}</div>
     </div>
-  </button>`;
+  </div>`;
   moveBars();moveRings($('tab-home'));
 }
 $('tab-home').addEventListener('click',e=>{
@@ -375,12 +387,11 @@ $('tab-home').addEventListener('click',e=>{
   const card=e.target.closest('[data-open]');if(!card)return;
   const tab=card.dataset.open;
   if(tab==='train')selN=nextSession().n;
-  if(tab==='rest')restDate=today();
   document.querySelector(`nav [data-tab=${tab}]`).click();
   scrollTo(0,0);
 });
 $('tab-home').addEventListener('input',e=>{if(e.target.id==='weighKg')weighTyped=e.target.value;});
-$('tab-home').addEventListener('submit',e=>{ // the monthly weigh-in: saved as today's body weight in Rest
+$('tab-home').addEventListener('submit',e=>{ // the monthly weigh-in: saved as today's body weight
   e.preventDefault();
   const t=today();
   (S.recovery[t]=S.recovery[t]||{}).weight=$('weighKg').value;
@@ -528,34 +539,6 @@ $('tab-train').addEventListener('click',e=>{
   if(e.target.id==='doneBtn'){const s=sess(selN);s.done=!s.done;s.doneOn=s.done?today():null;save();renderTrain();}
 });
 
-// ---------- Rest ----------
-function renderRest(){
-  const r=S.recovery[restDate]||{};
-  const avg=avgSleep();
-  const last=lastTrained();
-  const since=last?diffDays(last,today()):null;
-  $('tab-rest').innerHTML=`
-  <div class="card row"><label class="muted">Day</label>${dateButton('restDay',restDate,'Day')}</div>
-  <div class="card"><div class="grid">
-    <label class="stat"><small>Sleep (hours)</small><input type="number" step="0.5" min="0" data-r="sleep" value="${esc(r.sleep??'')}" style="width:100%"></label>
-    <label class="stat"><small>Water (litres)</small><input type="number" step="0.1" min="0" data-r="water" value="${esc(r.water??'')}" style="width:100%"></label>
-    <label class="stat"><small>Soreness (0 = none, 5 = severe)</small><input type="number" min="0" max="5" data-r="sore" value="${esc(r.sore??'')}" style="width:100%"></label>
-    <label class="stat"><small>Body weight (kg)</small><input type="number" step="0.1" min="0" data-r="weight" value="${esc(r.weight??'')}" style="width:100%"></label>
-  </div>
-  <div style="margin-top:12px">${noteButton('rest',r.notes)}</div>
-  </div>
-  <div class="card"><div class="grid">
-    <div class="stat"><small>Days since last completed session</small><b>${since??'–'}</b></div>
-    <div class="stat"><small>Avg sleep, last 7 days</small><b>${avg}${avg!=='–'?' h':''}</b></div>
-    <div class="stat"><small>Rest between sessions in plan</small><b>2+ days</b></div>
-  </div></div>`;
-}
-$('tab-rest').addEventListener('change',e=>{if(e.target.id==='restDay'){restDate=e.target.value||today();renderRest();}});
-$('tab-rest').addEventListener('input',e=>{
-  const k=e.target.dataset.r;if(!k)return;
-  S.recovery[restDate]=S.recovery[restDate]||{};S.recovery[restDate][k]=e.target.value;save();
-});
-
 // ---------- Plan ----------
 function renderPlan(){
   const sch=currentPlan(),t=today();
@@ -671,18 +654,18 @@ $('cal').addEventListener('keydown',e=>{
 
 // ---------- notes ----------
 // The page shows the start of the note. Tapping it opens the note on its own screen, which saves as you type.
-const NOTE_HINT={train:'How did it feel? Notes',rest:'Notes (joints, energy, mood, injuries)'};
+const NOTE_HINT={train:'How did it feel? Notes',feel:'Soreness, energy, anything'}, NOTE_NAME={train:'Notes',feel:'How do you feel?'};
 const noteText=(kind,text)=>text?`<span>${esc(text)}</span>`:`<span class="muted">${NOTE_HINT[kind]}</span>`;
 const noteButton=(kind,text)=>`<button type="button" class="note" data-note="${kind}">${noteText(kind,text)}</button>`;
-let noteKind, noteFor; // 'train' or 'rest', and the session number or date the open note belongs to
-document.querySelector('main').addEventListener('click',e=>{
-  const b=e.target.closest('[data-note]');if(!b)return;
-  noteKind=b.dataset.note;noteFor=noteKind==='train'?selN:restDate;
+let noteKind, noteFor; // 'train' or 'feel', and the session number or date the open note belongs to
+function openNote(kind,of){
+  noteKind=kind;noteFor=of;$('noteName').textContent=NOTE_NAME[kind];
   const box=$('noteText'), r=(noteKind==='train'?S.sessions:S.recovery)[noteFor]||{};
   box.value=(noteKind==='train'?r.note:r.notes)||'';box.placeholder=NOTE_HINT[noteKind];
   fitNote();$('noteBox').showModal();
   box.focus();box.setSelectionRange(box.value.length,box.value.length);
-});
+}
+$('tab-train').addEventListener('click',e=>{if(e.target.closest('[data-note]'))openNote('train',selN);}); // the one on the Sleep page is opened there
 $('noteText').addEventListener('input',e=>{
   if(noteKind==='train')sess(noteFor).note=e.target.value;
   else (S.recovery[noteFor]=S.recovery[noteFor]||{}).notes=e.target.value;
@@ -692,6 +675,7 @@ $('noteBack').addEventListener('click',()=>$('noteBox').close());
 $('noteBox').addEventListener('close',()=>{
   const b=document.querySelector(`[data-note=${noteKind}]`);
   if(b)b.innerHTML=noteText(noteKind,$('noteText').value);
+  if($('sleep').open)drawSleep(); // its line under the week too
   renderWhenFree(); // in sync.js: shows anything that arrived from the database meanwhile
 });
 // Keeps the note, or the tempo counter's weight box, above the phone's keyboard.
@@ -779,12 +763,12 @@ $('nav').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   $('menu').close();
   if(cur==='train'&&selN<OLD)selN=null; // so Train never reopens on a session of a previous plan
-  cur=b.dataset.tab;
+  cur=b.dataset.tab;$('pageName').textContent=b.textContent;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  ['home','train','muscles','rest','plan','profile','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
+  ['home','train','muscles','plan','profile','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
   renderCurrent();
 });
-function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,rest:renderRest,plan:renderPlan,profile:renderProfile,settings:renderSettings})[cur]();}
+function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,plan:renderPlan,profile:renderProfile,settings:renderSettings})[cur]();}
 
 load();
 renderHome();
