@@ -118,6 +118,7 @@ function warmUpText(ex,n){
 // ---------- progression ----------
 // Advice for an exercise of the current plan, from its sessions before session n that are marked done, have both
 // weight and reps, and are not warm-up week. Null, or {up, text, short}: text is for Train, short for the Dashboard.
+// A stall also has flat, the number of sessions in a row with no gain.
 // Top of the rep range reached: 10% more weight, to the nearest 2.5 kg and at least one step up.
 // No gain twice in a row: a stall, so more rest. Two more with no gain: negatives or forced reps, but not in the
 // test month, the first 4 weeks of the plan. It is only text and changes nothing.
@@ -136,8 +137,8 @@ function advice(ex,n=Infinity){
   for(let i=logs.length-1;i>0&&!better(logs[i],logs[i-1]);i--)flat++;
   if(flat<2)return null;
   return flat>=4&&today()>=addDays(S.splitStart,CHECK_IN)
-    ?{up:false,text:'Still stalled. Try negatives or forced reps',short:'Still stalled: negatives or forced reps'}
-    :{up:false,text:'Stalled. Give this group more rest',short:'Stalled: more rest'};
+    ?{up:false,flat,text:'Still stalled. Try negatives or forced reps',short:'Still stalled: negatives or forced reps'}
+    :{up:false,flat,text:'Stalled. Give this group more rest',short:'Stalled: more rest'};
 }
 function adviceLine(ex){
   const a=advice(ex,selN);
@@ -518,13 +519,22 @@ function askable(){ // today's workout, or null if there is nothing to ask
   const t=today(), next=nextSession();
   return next.date===t&&!answer(t)?next:null;
 }
+// The lifts that make the pop-up offer one more rest day: those in session x that have just stalled.
+// Once per stall: not after this session was already moved, and not again while the same stall goes on.
+function restFor(x){
+  if(Object.values(S.gymDays).some(g=>g.n===x.n&&g.choice==='skipping'))return [];
+  return WORKOUTS[x.workout].ex.filter(ex=>(advice(ex,x.n)||{}).flat===2);
+}
 function drawAsk(skip){
   const x=askable(), name=WORKOUTS[x.workout].name;askN=x.n;
+  const stalled=restFor(x), rest=stalled.length>0, moved=nextGymDay(addDays(today(),1)), REST='Rest one more day';
+  const names=stalled.length>1?stalled.slice(0,-1).join(', ')+' and '+stalled[stalled.length-1]:stalled[0];
   $('askBody').innerHTML=skip
-    ?`<h2>Skip today?</h2><p class="muted">${name} moves to ${showDate(nextGymDay(addDays(today(),1)),LONG_DAY)}. You can't undo this.</p>
-      <div class="row"><button class="p" data-ask="skipping">Skip today</button><button class="g" data-ask="back">Back</button></div>`
+    ?`<h2>${rest?REST:'Skip today'}?</h2><p class="muted">${name} moves to ${showDate(moved,LONG_DAY)}. You can't undo this.</p>
+      <div class="row"><button class="p" data-ask="skipping">${rest?REST:'Skip today'}</button><button class="g" data-ask="back">Back</button></div>`
     :`<h2>${name}</h2><p class="muted">Session ${x.no} · Week ${x.week}</p>
-      <div class="row"><button class="p" data-ask="going">Going</button><button class="g" data-ask="skip">Skipping</button></div>`;
+      ${rest?`<p class="stall">${esc(names)} ${stalled.length>1?'have':'has'} stalled. One more rest day moves this workout to ${showDate(moved,{weekday:'long'})}.</p>`:''}
+      <div class="row"><button class="p" data-ask="going">Going</button><button class="g" data-ask="skip">${rest?REST:'Skipping'}</button></div>`;
 }
 function askToday(){
   refreshAsk();
