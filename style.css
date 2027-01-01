@@ -103,6 +103,11 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .noteHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .noteHead button{width:42px;height:42px;font-size:20px;line-height:1}
 #noteText{flex:1;min-height:0;width:100%;padding:16px;border:0;border-radius:0;outline:0;resize:none;font-size:17px;line-height:1.5}
+/* Progression: go up in weight, or a stall. */
+.goUp{color:var(--ok)}
+.stall{color:var(--warn)}
+.advice{display:flex;justify-content:space-between;gap:12px;margin-top:8px}
+.advice span:last-child{text-align:right}
 /* The tempo counter: its button on each exercise, and its full-screen page. */
 .exHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .exHead .muted{white-space:nowrap}

@@ -17,7 +17,6 @@ function lifts(){
   });
   return all;
 }
-const better=(a,b)=>a.kg>b.kg||(a.kg===b.kg&&a.reps>b.reps);
 function improvement([ex,list]){
   const [before,now]=list.slice(-2);
   if(!now||!better(now,before))return '';
