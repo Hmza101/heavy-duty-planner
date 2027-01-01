@@ -81,6 +81,10 @@ public class RestTimer extends Plugin {
         // Asks newer phones to keep the timer at the very top. Older ones ignore it.
         Bundle top = new Bundle();
         top.putBoolean("android.requestPromotedOngoing", true);
+        // Samsung's Now Bar skips apps that are not on Samsung's own list, unless the notification has this undocumented
+        // label. Other phones ignore it. Do not add "ongoingActivityNoti.style": it is reported to cancel this one.
+        top.putBoolean("android.ongoingActivityNoti.automation", true);
+        top.putString("android.ongoingActivityNoti.automationPackage", context.getPackageName());
         // Normal importance with no sound. Low importance would make it "silent", and phones can keep those off the lock screen.
         NotificationChannel quiet = new NotificationChannel(COUNTING, "Rest timer", NotificationManager.IMPORTANCE_DEFAULT);
         quiet.setSound(null, null);
