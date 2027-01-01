@@ -142,12 +142,48 @@ function advice(ex,n=Infinity){
 }
 function adviceLine(ex){
   const a=advice(ex,selN);
-  return a?`<div class="${a.up?'goUp':'stall'}">${a.text}</div>`:'';
+  return a?`<div class="${a.up?'goUp':'stall'}">${a.text}</div>${a.up?'':bodyWeightLine()}`:'';
 }
 function adviceCard(){
-  const rows=SPLIT.flatMap(w=>WORKOUTS[w].ex).map(ex=>[ex,advice(ex)]).filter(([,a])=>a)
-    .map(([ex,a])=>`<div class="advice"><span>${esc(ex)}</span><span class="${a.up?'goUp':'stall'}">${a.short}</span></div>`).join('');
-  return rows?`<button class="card go" data-open="train"><small>Progression</small>${rows}</button>`:'';
+  const list=SPLIT.flatMap(w=>WORKOUTS[w].ex).map(ex=>[ex,advice(ex)]).filter(([,a])=>a);
+  const rows=list.map(([ex,a])=>`<div class="advice"><span>${esc(ex)}</span><span class="${a.up?'goUp':'stall'}">${a.short}</span></div>`).join('');
+  return rows?`<button class="card go" data-open="train"><small>Progression</small>${rows}${list.some(([,a])=>!a.up)?bodyWeightLine():''}</button>`:'';
+}
+
+// ---------- monthly body weight ----------
+// A log only: nothing above reads it. A month's weight is the first one logged in Rest that month, up to today.
+// month: 'YYYY-MM'.
+const weighDays=()=>Object.keys(S.recovery).filter(d=>d<=today()&&+(S.recovery[d]||{}).weight>0).sort();
+function monthWeight(month){
+  const d=weighDays().find(d=>d.startsWith(month));
+  return d?+S.recovery[d].weight:null;
+}
+// The line next to a stall: the last month with a weight, and the change from the month before it. Empty if there is none.
+// changeOnly leaves out the weight, for the Recovery card.
+function bodyWeightText(changeOnly){
+  const month=(weighDays().pop()||'').slice(0,7);if(!month)return '';
+  const before=addDays(month+'-01',-1), kg=monthWeight(month), old=monthWeight(before.slice(0,7));
+  const change=Math.round((kg-old)*10)/10, name=showDate(before,{month:'long'});
+  const text=old===null?`no weight for ${name}`:change?`${change>0?'+':'−'}${Math.abs(change)} kg from ${name}`:`no change from ${name}`;
+  return changeOnly?text[0].toUpperCase()+text.slice(1):`Body weight ${kg} kg (${showDate(month+'-01',{month:'short'})}), ${text}`;
+}
+// Under "Latest body weight" in the Recovery card. day: when that weight was logged. If it is not the month's weight,
+// because of a later weigh-in, the line names the month's weight too, so the change is never read as being about the other one.
+function recoveryWeightLine(day){
+  const last=weighDays().pop()||'', first=weighDays().find(d=>d.startsWith(last.slice(0,7)));
+  const text=bodyWeightText(day===first);
+  return text?`<div class="bodyWeight">${text}</div>`:'';
+}
+function bodyWeightLine(){const text=bodyWeightText();return text?`<div class="bodyWeight">${text}</div>`:'';}
+// The Dashboard card that asks for this month's weight, from the 1st until there is one.
+let weighTyped=''; // kept here, so a redraw does not empty the box
+function weighCard(){
+  const t=today();
+  return monthWeight(t.slice(0,7))!==null?'':`<form class="card" id="weighIn">
+    <small>Monthly weigh-in</small>
+    <p style="margin:6px 0 12px">${showDate(t,{month:'long'})}: in the morning, before eating</p>
+    <div class="row"><input type="number" id="weighKg" step="any" min="1" required placeholder="kg" aria-label="Body weight in kg" value="${esc(weighTyped)}"><button class="p">Save</button></div>
+  </form>`;
 }
 
 // The latest day a session was actually marked done (not its planned date).
@@ -189,6 +225,7 @@ function renderHome(){
     <div class="row" style="margin-top:12px"><button class="p" id="planGoOn">Continue the plan</button><button class="g" id="planSwitch">Switch to a new one</button></div>
     <p class="muted" id="switchMsg" role="status" style="margin-bottom:0" ${switching?'':'hidden'}>${SWITCH_TEXT}</p>
   </div>`:''}
+  ${weighCard()}
   <div class="card go" data-open="train">
     <small>${going?"You're going today":'Next session'}</small>
     <h2>${when} · ${WORKOUTS[next.workout].name}</h2>
@@ -215,7 +252,7 @@ function renderHome(){
     <div class="grid">
       <div class="stat"><small>Days since last completed session</small><b>${last?diffDays(last,t):'–'}</b></div>
       <div class="stat"><small>Avg sleep, last 7 days</small><b>${avg}${avg!=='–'?' h':''}</b></div>
-      <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b></div>
+      <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b>${recoveryWeightLine(weighed)}</div>
     </div>
   </button>`;
   moveBars();
@@ -230,6 +267,13 @@ $('tab-home').addEventListener('click',e=>{
   if(tab==='rest')restDate=today();
   document.querySelector(`nav [data-tab=${tab}]`).click();
   scrollTo(0,0);
+});
+$('tab-home').addEventListener('input',e=>{if(e.target.id==='weighKg')weighTyped=e.target.value;});
+$('tab-home').addEventListener('submit',e=>{ // the monthly weigh-in: saved as today's body weight in Rest
+  e.preventDefault();
+  const t=today();
+  (S.recovery[t]=S.recovery[t]||{}).weight=$('weighKg').value;
+  weighTyped='';save();renderHome();
 });
 // The app may have been left open since yesterday.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(cur==='home')renderHome();askToday();});
@@ -533,7 +577,7 @@ function drawAsk(skip){
     ?`<h2>${rest?REST:'Skip today'}?</h2><p class="muted">${name} moves to ${showDate(moved,LONG_DAY)}. You can't undo this.</p>
       <div class="row"><button class="p" data-ask="skipping">${rest?REST:'Skip today'}</button><button class="g" data-ask="back">Back</button></div>`
     :`<h2>${name}</h2><p class="muted">Session ${x.no} · Week ${x.week}</p>
-      ${rest?`<p class="stall">${esc(names)} ${stalled.length>1?'have':'has'} stalled. One more rest day moves this workout to ${showDate(moved,{weekday:'long'})}.</p>`:''}
+      ${rest?`<p class="stall">${esc(names)} ${stalled.length>1?'have':'has'} stalled. One more rest day moves this workout to ${showDate(moved,{weekday:'long'})}.</p>${bodyWeightLine()}`:''}
       <div class="row"><button class="p" data-ask="going">Going</button><button class="g" data-ask="skip">${rest?REST:'Skipping'}</button></div>`;
 }
 function askToday(){
@@ -580,12 +624,12 @@ askToday();
 // ---------- installed app ----------
 // sw.js keeps a copy of the website on the device, so it opens with no internet. The APK has its files built in.
 if(!IN_APK&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
-// The phone's Back button: stop the tempo counter, close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
+// The phone's Back button: stop the tempo counter or the rest, close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
 if(IN_APK){
   const phone=Capacitor.registerPlugin('App');
   phone.addListener('backButton',()=>{
     const open=document.querySelector('dialog[open]');
-    if(open&&open.id==='tempo')backFromTempo(); // in tempo.js: stops the count first, then closes
+    if(open&&open.id==='tempo')backFromTempo(); // in tempo.js: stops the count first, then closes and ends the rest
     else if(open)open.close();
     else if(cur!=='home'){document.querySelector('nav [data-tab=home]').click();scrollTo(0,0);}
     else phone.minimizeApp();

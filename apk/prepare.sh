@@ -24,8 +24,17 @@ res=android/app/src/main/res
 rm -rf "$res"/drawable* "$res"/mipmap*
 cp -r apk/res/. "$res/"
 
-# No Android cloud backup: the sign-in must stay on the phone.
+# The workout notification and the service that keeps counting while the phone is locked. The permissions: to show
+# notifications, to keep the timer at the very top, to play sound in the background, and to stay awake meanwhile.
+java=android/app/src/main/java/io/github/hmza101/heavyduty
+test -f "$java/MainActivity.java"
+cp apk/MainActivity.java apk/RestTimer.java apk/WorkoutService.java "$java/"
 manifest=android/app/src/main/AndroidManifest.xml
+sed -i 's|^    </application>|        <service android:name=".WorkoutService" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="true" />\n&\n\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />|' "$manifest"
+grep -qF '.WorkoutService' "$manifest"
+grep -q 'FOREGROUND_SERVICE_MEDIA_PLAYBACK' "$manifest"
+
+# No Android cloud backup: the sign-in must stay on the phone.
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' "$manifest"
 grep -q 'android:allowBackup="false"' "$manifest"
 
