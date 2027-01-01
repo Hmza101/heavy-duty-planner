@@ -232,14 +232,10 @@ function drawSleep(){
   +'<small>Top: hours slept. Orange number: how fresh, 1 to 5. A line under the date is a workout day.</small>';
   moveRings($('sleepBody'));
 }
-// The first tap on a day without hours starts at the last ones logged, or at 7. Below half an hour clears them.
+// Half an hour up or down, from nothing. Below half an hour clears the hours.
 function stepSleep(up){
-  const t=today(), h=sleptOn(t);
-  if(!h){
-    const last=Object.keys(S.recovery).filter(d=>d<t&&sleptOn(d)).sort().pop();
-    return last?sleptOn(last):7;
-  }
-  return Math.min(MAX_SLEEP,up?Math.floor(h*2+1)/2:Math.ceil(h*2-1)/2);
+  const h=sleptOn(today());
+  return up?Math.min(MAX_SLEEP,Math.floor(h*2+1)/2):Math.max(0,Math.ceil(h*2-1)/2);
 }
 $('sleepBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-sleep],[data-fresh]');if(!b)return;
