@@ -31,7 +31,7 @@ Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `rend
 
 The top of the app shows the name of the page I am on (`#pageName`), taken from its menu entry, and full-screen pages show their own (my choice).
 
-The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`. For the date of birth it also has month and year lists. Notes are written on a full-screen page (`#noteBox`) that opens from `noteButton()` and saves as you type. While any page, menu or pop-up is open on top, the page behind cannot scroll and shows no scroll bar (my choice).
+The Dashboard (`home`) is the first page. Its cards open the page they are about, except Recovery, which only shows its numbers (my choice). Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`. For the date of birth it also has month and year lists. Notes are written on a full-screen page (`#noteBox`) that opens from `noteButton()` and saves as you type. While any page, menu or pop-up is open on top, the page behind cannot scroll and shows no scroll bar (my choice).
 
 Movement is all in one block at the end of `style.css` (my choices): buttons and cards shrink when pressed, pages fade and rise, and the menu, calendar, notes, folding cards and progress bars move smoothly. It is off when the phone is set to remove animations.
 

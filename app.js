@@ -367,21 +367,21 @@ function renderHome(){
     </div>
   </button>
   <div class="card" id="mealCard">${mealCard()}</div>
-  <button class="card go" data-open="sleep">
+  <div class="card">
     <small>Recovery</small>
-    <div class="grid">
+    <div class="grid" style="margin-top:10px">
       <div class="stat"><small>Days since last completed session</small><b>${last?diffDays(last,t):'–'}</b></div>
       <div class="stat"><small>Avg sleep, last 7 days</small><b>${avg}${avg!=='–'?' h':''}</b></div>
       <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b>${recoveryWeightLine(weighed)}</div>
     </div>
-  </button>`;
+  </div>`;
   moveBars();moveRings($('tab-home'));
 }
 $('tab-home').addEventListener('click',e=>{
   if(e.target.id==='planGoOn'){S.checkIn=addDays(today(),CHECK_IN);switching=false;save();renderHome();return;}
   if(e.target.id==='planSwitch'){switching=true;$('switchMsg').hidden=false;return;}
   if(e.target.closest('#mealsOpen')){drawMeals();$('meals').showModal();$('mealsBody').scrollTop=0;return;}
-  if(e.target.closest('#sleepOpen,[data-open=sleep]')){drawSleep();$('sleep').showModal();$('sleepBody').scrollTop=0;return;}
+  if(e.target.closest('#sleepOpen')){drawSleep();$('sleep').showModal();$('sleepBody').scrollTop=0;return;}
   const box=e.target.closest('[data-lift]');if(box){openLift(box);return;}
   const stop=e.target.closest('[data-meals]');if(stop){tapMeals(stop);return;}
   const card=e.target.closest('[data-open]');if(!card)return;
