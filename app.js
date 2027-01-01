@@ -159,12 +159,20 @@ function monthWeight(month){
   return d?+S.recovery[d].weight:null;
 }
 // The line next to a stall: the last month with a weight, and the change from the month before it. Empty if there is none.
-function bodyWeightText(){
+// changeOnly leaves out the weight, for the Recovery card.
+function bodyWeightText(changeOnly){
   const month=(weighDays().pop()||'').slice(0,7);if(!month)return '';
   const before=addDays(month+'-01',-1), kg=monthWeight(month), old=monthWeight(before.slice(0,7));
   const change=Math.round((kg-old)*10)/10, name=showDate(before,{month:'long'});
-  return `Body weight ${kg} kg (${showDate(month+'-01',{month:'short'})}), `+(old===null?`no weight for ${name}`
-    :change?`${change>0?'+':'−'}${Math.abs(change)} kg from ${name}`:`no change from ${name}`);
+  const text=old===null?`no weight for ${name}`:change?`${change>0?'+':'−'}${Math.abs(change)} kg from ${name}`:`no change from ${name}`;
+  return changeOnly?text[0].toUpperCase()+text.slice(1):`Body weight ${kg} kg (${showDate(month+'-01',{month:'short'})}), ${text}`;
+}
+// Under "Latest body weight" in the Recovery card. day: when that weight was logged. If it is not the month's weight,
+// because of a later weigh-in, the line names the month's weight too, so the change is never read as being about the other one.
+function recoveryWeightLine(day){
+  const last=weighDays().pop()||'', first=weighDays().find(d=>d.startsWith(last.slice(0,7)));
+  const text=bodyWeightText(day===first);
+  return text?`<div class="bodyWeight">${text}</div>`:'';
 }
 function bodyWeightLine(){const text=bodyWeightText();return text?`<div class="bodyWeight">${text}</div>`:'';}
 // The Dashboard card that asks for this month's weight, from the 1st until there is one.
@@ -244,7 +252,7 @@ function renderHome(){
     <div class="grid">
       <div class="stat"><small>Days since last completed session</small><b>${last?diffDays(last,t):'–'}</b></div>
       <div class="stat"><small>Avg sleep, last 7 days</small><b>${avg}${avg!=='–'?' h':''}</b></div>
-      <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b></div>
+      <div class="stat"><small>Latest body weight</small><b>${weighed?esc(S.recovery[weighed].weight)+' kg':'–'}</b>${recoveryWeightLine(weighed)}</div>
     </div>
   </button>`;
   moveBars();
