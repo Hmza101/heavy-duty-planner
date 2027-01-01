@@ -62,10 +62,10 @@ function startTempo(ex){
   $('tempoName').textContent=ex;
   $('tempoTarget').textContent=`Target ${WORKOUTS[sessionAt(selN).workout].reps} reps`;
   $('tempoVoice').classList.add('hidden');
-  $('tempoStop').classList.remove('hidden');$('tempoClose').classList.add('hidden');
+  $('tempoStop').classList.remove('hidden');$('tempoClose').classList.add('hidden');$('tempoWeight').classList.add('hidden');
   if(!beeper&&window.AudioContext)beeper=new AudioContext();
   if(beeper)beeper.resume().catch(()=>{});
-  $('tempo').showModal();$('tempoStop').focus();
+  fitNote($('tempo'));$('tempo').showModal();$('tempoStop').focus();
   stayAwake();
   tick(0);
 }
@@ -84,16 +84,25 @@ function stopTempo(){
   hush();letSleep();if(beeper)beeper.suspend().catch(()=>{});
   drawTempo('Stopped','');
   $('tempoStop').classList.add('hidden');$('tempoClose').classList.remove('hidden');
-  if(tempo.reps)fillReps();
+  if(tempo.reps){logSet('1-r',String(tempo.reps));askWeight();}
   return true;
 }
-// Puts the reps in the exercise's reps box, over any number already there, and saves them.
-function fillReps(){
-  const sets=sess(tempo.n).sets, reps=String(tempo.reps);
-  (sets[tempo.ex]=sets[tempo.ex]||{})['1-r']=reps; // the working set is the second one
+// Saves the working set's reps ('1-r') or weight ('1-w') and shows it in Train, over anything already there.
+function logSet(key,value){
+  const sets=sess(tempo.n).sets;
+  (sets[tempo.ex]=sets[tempo.ex]||{})[key]=value;
   save();
-  const box=[...document.querySelectorAll('#tab-train [data-k="1-r"]')].find(x=>x.dataset.ex===tempo.ex);
-  if(box&&selN===tempo.n)box.value=reps;
+  if(selN!==tempo.n)return;
+  const box=[...document.querySelectorAll(`#tab-train [data-k="${key}"]`)].find(x=>x.dataset.ex===tempo.ex);
+  if(box)box.value=value;
+  drawWarmUp(tempo.ex);
+}
+// Asks for the weight while it is still on the machine. It can be left empty.
+function askWeight(){
+  const last=lastFor(tempo.ex,tempo.n,'1-w');
+  $('tempoKg').value=sess(tempo.n).sets[tempo.ex]['1-w']??'';
+  $('tempoKg').placeholder=last!=null?'last '+last:'kg';
+  $('tempoWeight').classList.remove('hidden');
 }
 // Back: the first one stops the count, the next one closes the page.
 function backFromTempo(){if(!stopTempo())$('tempo').close();}
@@ -101,6 +110,7 @@ function backFromTempo(){if(!stopTempo())$('tempo').close();}
 $('tab-train').addEventListener('click',e=>{
   const b=e.target.closest('[data-tempo]');if(b)startTempo(b.dataset.tempo);
 });
+$('tempoKg').addEventListener('input',e=>logSet('1-w',e.target.value));
 $('tempoStop').addEventListener('click',stopTempo);
 $('tempoBack').addEventListener('click',backFromTempo);
 $('tempoClose').addEventListener('click',()=>$('tempo').close());
