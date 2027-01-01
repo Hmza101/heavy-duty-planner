@@ -127,7 +127,7 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 #tempoBig{font-size:72px;font-weight:700;line-height:1.1}
 #tempoSmall{min-height:1.2em;font-size:48px;line-height:1.2}
 #tempoReps{font-size:28px}
-.tempoFoot{padding:16px}
+.tempoFoot{padding:16px 16px 4px}
 .tempoFoot button{display:block;width:100%;min-height:64px;font-size:20px}
 #tempoStop,#tempoGo{min-height:136px;font-size:28px}
 /* Movement. All of it is off when the phone is set to remove animations. Older phones skip what they do not know. */

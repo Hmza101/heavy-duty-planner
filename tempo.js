@@ -9,7 +9,8 @@ const COUNTDOWN=[['3','Three'],['2','Two'],['1','One'],['Go','Go']]; // shown, s
 const REP=PHASES.reduce((sum,p)=>sum+p.seconds,0);
 const REST=60; // seconds of rest after a superset or a single exercise
 // on: counting now. restEnds: when the rest is over, 0 when not resting. Also ex, n (the session), reps,
-// from (when the count started), next (the exercise after this one, or null) and timer.
+// from (when the count started), next (the exercise after this one, or null), up (the exercise that Start on the
+// notification begins, or null), and timer and due (the next step).
 const tempo={on:false,restEnds:0};
 
 // What happens on second k, counted from 0 at the tap on Start.
@@ -67,7 +68,7 @@ function showParts(...ids){
 }
 function startTempo(ex){
   endRest();
-  Object.assign(tempo,{on:true,ex,next:null,n:selN,reps:0,from:performance.now()});
+  Object.assign(tempo,{on:true,ex,next:null,n:selN,reps:0,from:Date.now(),up:null});
   $('tempoName').textContent=ex;
   $('tempoTarget').textContent=`Target ${WORKOUTS[sessionAt(selN).workout].reps} reps`;
   $('tempoVoice').classList.add('hidden');
@@ -78,21 +79,33 @@ function startTempo(ex){
   stayAwake();
   tick(0);
 }
+// Runs a step at a set time. Android slows a hidden page's timers down, so there the notification's pulse calls runDue too.
+function later(at,step){
+  cancelLater();
+  tempo.due={at,step};tempo.timer=setTimeout(runDue,at-Date.now());
+}
+function cancelLater(){clearTimeout(tempo.timer);tempo.due=null;}
+function runDue(){
+  const due=tempo.due;if(!due)return;
+  if(Date.now()<due.at){later(due.at,due.step);return;}
+  cancelLater();due.step();
+}
 // Each second is timed from the start, so small delays never add up.
 function tick(k){
-  const step=tempoStep(k);tempo.reps=step.reps;
+  const step=tempoStep(k), changed=!k||step.reps!==tempo.reps;tempo.reps=step.reps;
+  if(changed)note(tempo.ex,'Reps done: '+tempo.reps,String(tempo.reps),'stop',true);
   if(step.beep)beep();
   if(step.say)say(step.say);
   drawTempo(step.big,step.small);
-  tempo.timer=setTimeout(()=>tick(Math.max(k+1,Math.floor((performance.now()-tempo.from)/1000))),tempo.from+(k+1)*1000-performance.now());
+  later(tempo.from+(k+1)*1000,()=>tick(Math.max(k+1,Math.floor((Date.now()-tempo.from)/1000))));
 }
 // Stops the count, fills in the reps and goes on to what comes next. Returns false if it was not counting.
 function stopTempo(){
   if(!tempo.on)return false;
-  tempo.on=false;clearTimeout(tempo.timer);
+  tempo.on=false;cancelLater();
   hush();letSleep();if(beeper)beeper.suspend().catch(()=>{});
   if(tempo.reps){logSet(tempo.ex,'1-r',String(tempo.reps));afterSet();}
-  else{drawTempo('Stopped','');showParts('tempoInfo','tempoClose');}
+  else{drawTempo('Stopped','');showParts('tempoInfo','tempoClose');tempo.up=tempo.ex;note('Stopped',tempo.ex,'','start');}
   return true;
 }
 // Saves the working set's reps ('1-r') or weight ('1-w') and shows it in Train, over anything already there.
@@ -123,21 +136,31 @@ function afterSet(){
   const both=into.includes(before)&&(sess(tempo.n).sets[before]||{})['1-r'];
   askWeights(both?[before,tempo.ex]:[tempo.ex]);
   if(tempo.next)startRest();
-  else{$('tempoName').textContent=w.name;drawTempo('','','Workout finished');showParts('tempoInfo','tempoWeight','tempoClose');}
+  else{$('tempoName').textContent=w.name;drawTempo('','','Workout finished');showParts('tempoInfo','tempoWeight','tempoClose');endNote();}
 }
 // The next exercise, waiting for Start. After a rest the weight boxes stay, in case I am still typing.
 function showNext(weights){
   $('tempoName').textContent='Next exercise';
   drawTempo('Go','',tempo.next);
   showParts('tempoGo',weights?'tempoWeight':'');
+  tempo.up=tempo.next;note('Go',tempo.next,'Go','start');
 }
-// Silent while the app is not on screen: there the notification does the job.
-function sayHere(text){if(!document.hidden)say(text);}
-// In the APK, apk/RestTimer.java shows the rest as a notification while the app is not on screen.
+// The website is silent while it is not on screen, because browsers do not let it keep time there.
+function sayHere(text){if(IN_APK||!document.hidden)say(text);}
+// In the APK, a notification keeps the app running while the phone is locked: apk/RestTimer.java and WorkoutService.java.
+// button: 'stop', 'start' or none. busy: counting now, so the phone must not sleep.
 const restNote=IN_APK?Capacitor.registerPlugin('RestTimer'):null;
+function note(title,text,chip,button='',busy=false){if(restNote)restNote.show({title,text,chip,button,busy}).catch(()=>{});}
+function endNote(){tempo.up=null;if(restNote)restNote.end().catch(()=>{});}
+if(restNote){
+  restNote.addListener('pulse',runDue);
+  restNote.addListener('button',({name})=>{
+    if(name==='stop')stopTempo();
+    else if(name==='start'&&tempo.up&&!tempo.on&&$('tempo').open)startTempo(tempo.up);
+  });
+}
 function startRest(){
   tempo.restEnds=Date.now()+REST*1000;
-  if(restNote)restNote.start({ms:REST*1000,next:tempo.next}).catch(()=>{});
   $('tempoName').textContent='Rest';
   showParts('tempoInfo','tempoWeight','tempoSkip');
   stayAwake();
@@ -145,21 +168,22 @@ function startRest(){
 }
 // The time left comes from the clock, so it stays right when the phone was locked.
 function restTick(){
-  clearTimeout(tempo.timer);
+  cancelLater();
   const ms=tempo.restEnds-Date.now(), left=Math.ceil(ms/1000);
   if(left<=0){
-    if(document.hidden)return; // the notification says Go; this page moves on when I come back
+    if(document.hidden&&!IN_APK)return; // the website moves on when I come back
     const late=left<-1;endRest();showNext(true);if(!late)sayHere('Go');
     return;
   }
-  drawTempo(`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`,'','Next: '+tempo.next);
+  const time=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+  drawTempo(time,'','Next: '+tempo.next);
+  note('Rest '+time,'Next: '+tempo.next,time,'',true);
   if(left<=3)sayHere(['One','Two','Three'][left-1]);
-  tempo.timer=setTimeout(restTick,ms-(left-1)*1000);
+  later(tempo.restEnds-(left-1)*1000,restTick);
 }
 function endRest(){
   if(!tempo.restEnds)return;
-  tempo.restEnds=0;clearTimeout(tempo.timer);letSleep();
-  if(restNote)restNote.cancel().catch(()=>{});
+  tempo.restEnds=0;cancelLater();letSleep();
 }
 // Back: the first one stops the count, the next one closes the page and ends the rest.
 function backFromTempo(){if(!stopTempo())$('tempo').close();}
@@ -174,8 +198,9 @@ $('tempoStop').addEventListener('click',stopTempo);
 $('tempoBack').addEventListener('click',backFromTempo);
 $('tempoClose').addEventListener('click',()=>$('tempo').close());
 $('tempo').addEventListener('cancel',e=>{e.preventDefault();backFromTempo();}); // the Esc key
-$('tempo').addEventListener('close',()=>{stopTempo();endRest();hush();renderWhenFree();}); // in sync.js: shows anything that arrived meanwhile
+$('tempo').addEventListener('close',()=>{stopTempo();endRest();hush();endNote();renderWhenFree();}); // in sync.js: shows anything that arrived meanwhile
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)stopTempo();
-  else if(tempo.restEnds){awake=null;stayAwake();restTick();} // the phone let go of the screen lock meanwhile
+  if(document.hidden){if(!IN_APK)stopTempo();return;} // the APK keeps counting
+  if(tempo.on||tempo.restEnds){awake=null;stayAwake();} // the phone let go of the screen lock meanwhile
+  if(tempo.restEnds)restTick();
 });
