@@ -31,7 +31,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 public class RestTimer extends Plugin {
 
     static final String ALLOWED = "notifications";
-    private static final String COUNTING = "rest", OVER = "rest-over"; // the two kinds in Android's notification settings
+    private static final String COUNTING = "rest-timer", OVER = "rest-over"; // the two kinds in Android's notification settings
     private static final int ID = 1;
 
     private boolean onScreen;
@@ -81,7 +81,12 @@ public class RestTimer extends Plugin {
         // Asks newer phones to keep the timer at the very top. Older ones ignore it.
         Bundle top = new Bundle();
         top.putBoolean("android.requestPromotedOngoing", true);
-        Notification timer = builder(context, COUNTING, "Rest", NotificationManager.IMPORTANCE_LOW)
+        // Normal importance with no sound. Low importance would make it "silent", and phones can keep those off the lock screen.
+        NotificationChannel quiet = new NotificationChannel(COUNTING, "Rest timer", NotificationManager.IMPORTANCE_DEFAULT);
+        quiet.setSound(null, null);
+        quiet.enableVibration(false);
+        notifications(context).deleteNotificationChannel("rest"); // the silent one from the first test APK
+        Notification timer = builder(context, quiet)
             .setContentTitle("Rest")
             .setContentText("Next: " + next)
             .setWhen(endsAt)
@@ -114,7 +119,8 @@ public class RestTimer extends Plugin {
 
         @Override
         public void onReceive(Context context, Intent intent) {
-            Notification go = builder(context, OVER, "Rest is over", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel loud = new NotificationChannel(OVER, "Rest is over", NotificationManager.IMPORTANCE_HIGH);
+            Notification go = builder(context, loud)
                 .setContentTitle("Go")
                 .setContentText(intent.getStringExtra("next"))
                 .setAutoCancel(true)
@@ -132,11 +138,12 @@ public class RestTimer extends Plugin {
         return context.getSystemService(NotificationManager.class);
     }
 
-    /** A notification with the plate icon that opens the app when tapped. */
-    private static Notification.Builder builder(Context context, String channel, String name, int importance) {
-        notifications(context).createNotificationChannel(new NotificationChannel(channel, name, importance));
+    /** A notification with the plate icon that opens the app when tapped. The lock screen may show all of it. */
+    private static Notification.Builder builder(Context context, NotificationChannel channel) {
+        notifications(context).createNotificationChannel(channel);
         Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-        return new Notification.Builder(context, channel)
+        return new Notification.Builder(context, channel.getId())
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setSmallIcon(R.drawable.ic_rest)
             .setColor(0xfff0583a)
             .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
