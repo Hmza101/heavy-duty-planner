@@ -34,7 +34,7 @@ Plain HTML, CSS and JavaScript, no framework or build step. Supabase (Free plan)
 
 ## Roadmap
 - Milestones 1-17 are done (list in the reference skill).
-- **Milestone 18, warm-up weights**, is on the `warm-up-weights` branch, waiting for my test.
+- **Milestone 18, warm-up weights and the weight box after the tempo counter**, is on the `warm-up-weights` branch, waiting for my test.
 - The first cardio design (`cardio-section`, a cardio box after each session) is cancelled. Don't bring it back.
 - I give the next features one at a time: one branch and pull request each, which I test and merge before the next.
 - Ideas and parked items are not kept here. They live in my "Gym thoughts" doc. Load the `parked-ideas` skill to read them. Don't build any of them until I ask.

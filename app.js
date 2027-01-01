@@ -96,7 +96,11 @@ function schedule(){ // the sessions of all plans, so schedule()[n] is session n
   return list;
 }
 const currentPlan=()=>schedule().slice(OLD);
-function lastFor(ex,n){for(let k=n-1;k>=0;k--){const x=S.sessions[k];if(x&&x.sets&&x.sets[ex]&&Object.keys(x.sets[ex]).length)return x.sets[ex];}return null;}
+// The last value logged for an exercise before session n. key: '1-w' is the working set's weight, '1-r' its reps.
+// It looks past sessions where that box was left empty. Undefined if there is none.
+function lastFor(ex,n,key){
+  for(let k=n-1;k>=0;k--){const v=(((S.sessions[k]||{}).sets||{})[ex]||{})[key];if(v!=null&&v!=='')return v;}
+}
 
 // The warm-up line of an exercise: about 70% of the working weight for 7-10 easy reps, then about 90% for 2-3,
 // each to the nearest 2.5 kg. The working weight is today's, or the last one logged before session n.
@@ -211,13 +215,13 @@ function renderTrain(){
     ?'Learning phase: 2 working sets per exercise, 8–10 reps, stopping about 2 reps short of failure. Priority is form and full range of motion.'
     :'Heavy Duty phase: 1 warm-up set, then 1 working set per exercise taken to momentary muscle failure. Use a weight you can control on every rep.';
   const exercise=ex=>{
-    const v=s.sets[ex]||{}, pv=lastFor(ex,selN)||{};
+    const v=s.sets[ex]||{}, hint=(key,none)=>{const x=lastFor(ex,selN,key);return x!=null?'last '+esc(x):none;};
     return `<div class="ex">${old?`<b>${esc(ex)}</b>`:`<div class="exHead"><span><b>${esc(ex)}</b> <span class="muted">· ${w.reps} reps</span></span>
       <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>${(w.warm||[]).includes(ex)?`<div class="muted" data-warm="${esc(ex)}">${warmUpText(ex,selN)}</div>`:''}`}
       <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
-        <input type="number" min="0" step="0.5" placeholder="${pv[i+'-w']!=null?'last '+esc(pv[i+'-w']):'kg'}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
-        <input type="number" min="0" placeholder="${pv[i+'-r']!=null?'last '+esc(pv[i+'-r']):'reps'}" value="${esc(v[i+'-r']??'')}" data-ex="${esc(ex)}" data-k="${i}-r" style="width:110px">
+        <input type="number" min="0" step="0.5" placeholder="${hint(i+'-w','kg')}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
+        <input type="number" min="0" placeholder="${hint(i+'-r','reps')}" value="${esc(v[i+'-r']??'')}" data-ex="${esc(ex)}" data-k="${i}-r" style="width:110px">
         <span class="gap" style="width:12px"></span></div>`).join('')}
       </div></div>`;
   };
@@ -245,11 +249,14 @@ function renderTrain(){
     <div class="row" style="margin-top:12px"><button class="p" id="doneBtn">${s.done?'Mark as not done':'Save and mark session done'}</button></div>
   </div>`;
 }
+// Updates an exercise's warm-up line after its weight changed.
+function drawWarmUp(ex){
+  const line=[...document.querySelectorAll('#tab-train [data-warm]')].find(x=>x.dataset.warm===ex);
+  if(line)line.textContent=warmUpText(ex,selN);
+}
 $('tab-train').addEventListener('input',e=>{
   const el=e.target;
-  if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();
-    const line=[...document.querySelectorAll('#tab-train [data-warm]')].find(x=>x.dataset.warm===el.dataset.ex);
-    if(line)line.textContent=warmUpText(el.dataset.ex,selN);}
+  if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();drawWarmUp(el.dataset.ex);}
 });
 $('tab-train').addEventListener('change',e=>{
   if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}
@@ -462,12 +469,12 @@ $('noteBox').addEventListener('close',()=>{
   if(b)b.innerHTML=noteText(noteKind,$('noteText').value);
   renderWhenFree(); // in sync.js: shows anything that arrived from the database meanwhile
 });
-// Keeps the note above the phone's keyboard.
-function fitNote(){
+// Keeps the note, or the tempo counter's weight box, above the phone's keyboard.
+function fitNote(box=$('noteBox')){
   const v=window.visualViewport;if(!v)return;
-  $('noteBox').style.height=v.height+'px';$('noteBox').style.top=v.offsetTop+'px';
+  box.style.height=v.height+'px';box.style.top=v.offsetTop+'px';
 }
-if(window.visualViewport)for(const e of ['resize','scroll'])visualViewport.addEventListener(e,()=>{if($('noteBox').open)fitNote();});
+if(window.visualViewport)for(const e of ['resize','scroll'])visualViewport.addEventListener(e,()=>{for(const id of ['noteBox','tempo'])if($(id).open)fitNote($(id));});
 
 // ---------- today's workout ----------
 // On a gym day, opening the app asks: going or skipping? Closing it without an answer asks again next time.
