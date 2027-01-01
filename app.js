@@ -198,7 +198,8 @@ function renderTrain(){
     :'Heavy Duty phase: 1 warm-up set, then 1 working set per exercise taken to momentary muscle failure. Use a weight you can control on every rep.';
   const exercise=ex=>{
     const v=s.sets[ex]||{}, pv=lastFor(ex,selN)||{};
-    return `<div class="ex"><b>${esc(ex)}</b>${w.reps?` <span class="muted">· ${w.reps} reps</span>`:''}
+    return `<div class="ex">${old?`<b>${esc(ex)}</b>`:`<div class="exHead"><span><b>${esc(ex)}</b> <span class="muted">· ${w.reps} reps</span></span>
+      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>`}
       <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${pv[i+'-w']!=null?'last '+esc(pv[i+'-w']):'kg'}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
@@ -511,12 +512,13 @@ askToday();
 // ---------- installed app ----------
 // sw.js keeps a copy of the website on the device, so it opens with no internet. The APK has its files built in.
 if(!IN_APK&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
-// The phone's Back button: close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
+// The phone's Back button: stop the tempo counter, close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
 if(IN_APK){
   const phone=Capacitor.registerPlugin('App');
   phone.addListener('backButton',()=>{
     const open=document.querySelector('dialog[open]');
-    if(open)open.close();
+    if(open&&open.id==='tempo')backFromTempo(); // in tempo.js: stops the count first, then closes
+    else if(open)open.close();
     else if(cur!=='home'){document.querySelector('nav [data-tab=home]').click();scrollTo(0,0);}
     else phone.minimizeApp();
   });

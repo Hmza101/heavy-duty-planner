@@ -4,12 +4,12 @@
 // Change VERSION every time any file in FILES changes. That is how phones notice an update:
 // the new files download in the background and are used after the app is fully closed and reopened.
 
-const VERSION='12';
+const VERSION='13';
 const PREFIX='heavy-duty-planner-', CACHE=PREFIX+VERSION;
 const PICTURES=['pec-deck','incline-machine-press','flat-machine-chest-press','incline-dumbbell-press','straight-arm-pulldown','lat-pulldown','seated-cable-row','dumbbell-lateral-raise','seated-dumbbell-shoulder-press','reverse-pec-deck','dumbbell-curl','hammer-curl','triceps-pushdown','overhead-triceps-extension','leg-extension','leg-press','hack-squat','goblet-squat','lying-leg-curl','standing-calf-raise','cable-crunch',
   'palms-up-pulldown','palms-up-pulldown-biceps','deadlift','rear-delt-raise','dips','sit-up'];
 const MOVING=['dumbbell-lateral-raise','rear-delt-raise'];
-const FILES=['./','index.html','style.css','muscles.js','app.js','profile.js','sync.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
+const FILES=['./','index.html','style.css','muscles.js','app.js','tempo.js','profile.js','sync.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
   ...PICTURES.flatMap(p=>[`pictures/${p}-start.svg`,`pictures/${p}-finish.svg`]),
   ...MOVING.map(p=>`pictures/${p}-move.svg`)];
 

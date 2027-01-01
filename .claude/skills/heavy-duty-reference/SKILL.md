@@ -14,6 +14,7 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 - `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
 - `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. `move` adds a moving picture (`NAME-move.svg`); a phone set to remove animations shows the finish drawing instead
 - `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. The six for the Heavy Duty workouts and the two moving ones were drawn by Claude Code in the same style, approved by me. New ones also go in `PICTURES` in `sw.js`, and moving ones in `MOVING`
+- `tempo.js`: the tempo counter: its timing, voice, beeps and page. Loaded after `app.js`
 - `profile.js`: the Profile page and its progress records. Loaded after `app.js`
 - `sync.js`: the Settings screen, the queue of changes, and syncing with the database. Loaded last
 - `manifest.webmanifest`: the installed app's name, colours and icons
@@ -43,7 +44,8 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - The signing key is mine. It is in the repo secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`, with my own copy outside this folder. Never commit it or ask for the password.
 - Android cloud backup is off, so the sign-in stays on the phone.
 - `IN_APK` in `app.js` is true inside the app. There, Export backup is hidden (my choice) and the service worker is not used.
-- The phone's Back button closes an open menu, calendar, note or pop-up, then goes to the Dashboard, then leaves the app (my choice).
+- The phone's Back button stops the tempo counter, closes an open menu, calendar, note or pop-up, then goes to the Dashboard, then leaves the app (my choice).
+- The tempo counter speaks with the phone's own voice, through `@capacitor-community/text-to-speech`, because Android has no speech in an app's web page. The website uses the browser's voice.
 - The app's storage is separate from the website's. Both sync with the same database.
 
 ## Publishing a new version of the website
@@ -61,6 +63,7 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - `schedule()` has the real dates and weeks of the current plan: the day a session was done, or the gym day it is on now. `sessionAt()` gives the dates and weeks as if nothing was ever skipped. The database's `week` comes from `sessionAt()`, so skipping never changes old records.
 - One working set to failure per exercise, saved as the second set. `into` in `WORKOUTS` marks an exercise that goes straight into the next with no rest. The 5-minute cardio warm-up is only a line of text.
 - Target reps (my choices): 6–10 for upper body, Deadlift included, and 12–20 for legs, calves and abs. `reps` in `WORKOUTS` holds the range for the whole workout. Train shows it in grey after each exercise name, only for the current plan. It is only text and does not limit what I log.
+- Tempo counter (my choices): a Start button on each exercise of the current plan opens a full-screen page. It says 3, 2, 1, go, then each rep is 4 seconds up, 2 hold, 4 down, with a beep every second. The rep's number is spoken on the last second of Down, and the rep counts from then. Stopping shows the reps and puts them in the reps box without a message, over any number already there; 0 reps changes nothing. Back, or leaving the app, stops the count first.
 - The palms-up pulldown has two names, one per workout, so each keeps its own last weight and best lift (my choice).
 - Check-in (my choice): a Dashboard card, first 4 weeks after the start, with Continue or Switch. Continue changes nothing and shows the card again 4 weeks later. Switch only says to tell Claude the new plan, because there is no other plan yet. A new start date moves the check-in to 4 weeks after it.
 - `schedule()` lists the plans up to the next check-in, always with the coming week, the next session and everything logged.
@@ -129,4 +132,5 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days` and `profi
 13. **Test** (done, everything passed): on a test APK, before merging.
 14. **Three Heavy Duty workouts** (done, merged): chest and back, legs and abs, shoulders and arms with no end date, the 4-week check-in, six new exercise cards with their drawings, moving pictures for the two raises, and the warm-up week tag.
 15. **Going or skipping** (done, merged): a pop-up on gym days, and a workout loop that moves instead of missing a workout.
-16. **Rep ranges** (on the `rep-ranges` branch, waiting for my test): the target reps next to each exercise in Train.
+16. **Rep ranges** (done, merged): the target reps next to each exercise in Train.
+17. **Tempo counter** (on the `tempo-counter` branch, waiting for my test): counts each rep out loud, with beeps.
