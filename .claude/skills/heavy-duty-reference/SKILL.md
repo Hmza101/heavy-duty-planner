@@ -11,7 +11,7 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
-- `app.js`: plan logic, the Dashboard and its tabs, the meals history, the calendar, the menu and saving
+- `app.js`: plan logic, the Dashboard and its tabs, the meals history, the Sleep page and a stalled lift's page, the calendar, the menu and saving
 - `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. `move` adds a moving picture (`NAME-move.svg`); a phone set to remove animations shows the finish drawing instead
 - `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. The six for the Heavy Duty workouts and the two moving ones were drawn by Claude Code in the same style, approved by me. New ones also go in `PICTURES` in `sw.js`, and moving ones in `MOVING`
 - `tempo.js`: the tempo counter: its timing, voice, beeps and page, and the rest guide after each set. Loaded after `app.js`
@@ -72,6 +72,9 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - Workout notification (my choices, APK only): the count, beeps and voice go on while the phone is locked or another app is open. `WorkoutService.java` keeps the app running for that, from Start until the counter page closes, and Android requires its notification to show the whole time. It has Stop during a set and Start when an exercise is waiting, and during a rest the time is in its title, because Samsung's pill shows no clock of its own. `tempo.js` does all the counting; `RestTimer.java` connects the two, and sends a pulse ten times a second because Android slows a hidden page's timers. The notification makes no sound: the voice says 3, 2, 1, Go. Android asks for permission once, at the first Start. It has normal importance with its sound off, because phones can keep "silent" ones off the lock screen. In Samsung's Now Bar (the pill) it needs "Live notifications for all apps" in Developer options. Do not use the `ongoingActivityNoti.automation` label instead: it worked, but showed Gemini's name and icon. On the website, leaving the page still stops the count.
 - The palms-up pulldown has two names, one per workout, so each keeps its own last weight and best lift (my choice).
 - Food check-ins (my choices): taps only, and nothing is ever worked out from them: no calories, protein, averages or totals. A Dashboard card, "How many real meals today?", has four stops on a line that fills. I can tap it all day and change it until midnight; 4 shows a tick, and tapping the chosen stop again clears the day. A day without an answer stays empty and is not asked about later. "Did you eat in the last two hours?" comes right after Going, in the same pop-up, or else at the first Start in Train (`askAte()`). Closing it goes on without saving; after Going it is asked once more at the first Start, then not again that day. The card's title opens a full-screen history (`#meals`), week by week, with each workout done and its Yes, No or No answer. Today's Yes or No can be switched there.
+- Morning check-in (my choices): a Dashboard card, "How did you sleep?", with no pop-up. It opens the Sleep page (`#sleep`): a circle that fills by itself, full at 8 hours, with minus and plus for half an hour, and how fresh I feel from 1 to 5, above a history week by week. The first tap starts at the last hours logged, or at 7. Below half an hour clears the hours, and tapping the chosen freshness again clears it. Only today can be changed there. The hours are the same value as Sleep (hours) in Rest; freshness is only on the Sleep page.
+- A stall next to sleep (my choices): a box under a stalled lift, on the Dashboard and in Train, with the average sleep and freshness of the sessions with no gain and of the ones in a row just before them where it went up (`stallNights()`). It uses the day each session was marked done, leaves out mornings without an answer, and shows only once both lines have one. It never says sleep caused the stall, and `advice()` must not read sleep. Tapping it opens the lift's own page (`#lift`) with every session. Sleep is not shown next to lifts anywhere else. A stalled lift's Start button says "Train anyway" and does the same as Start: rest is never forced.
+- Colours always come from the app's theme, the variables at the top of `style.css` (my choice). Sleep, meals and going up in the stall box are orange; no gain is grey.
 - The Eat page, with calories and protein, was removed (my choice). Its foods and the protein target are kept in the data, the database and backups, but no page shows them.
 - New layouts are designed in Claude Design first, with a few options for me to pick from (my choice).
 - Check-in (my choice): a Dashboard card, first 4 weeks after the start, with Continue or Switch. Continue changes nothing and shows the card again 4 weeks later. Switch only says to tell Claude the new plan, because there is no other plan yet. A new start date moves the check-in to 4 weeks after it.
@@ -93,7 +96,7 @@ The planner's records are in `localStorage` under `mentzer-planner-v1`:
 - `sessions`: by session number, from 0: `{sets, done, doneOn, note, warmUp}`. `warmUp` is only there once the tag was ticked, unticked or read from the database; `isWarmUp()` works it out otherwise. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
 - `food`: by date, a list of `{id, meal, name, kcal, protein}`, from the old Eat page, not shown any more
 - `profile`: `{name, birth, height, target, hasPhoto, photo}`. `photo` is a 400-pixel square JPEG as text
-- `recovery`: by date: `{sleep, water, sore, weight, notes}`
+- `recovery`: by date: `{sleep, water, sore, weight, notes, fresh}`. `fresh` is 1 to 5, or empty or null without an answer
 - `gymDays`: by date: `{n, choice}`, the session and `going` or `skipping`
 - `foodChecks`: by date: `{meals, ate, n}`: 1 to 4 meals, true or false for eating in the two hours before the workout, and the session that was asked about. A missing answer is empty or null
 
@@ -118,7 +121,7 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days`, `food_che
 - Every row has a `user_id`. Row Level Security lets an account see and change only its own rows; signed-out visitors get nothing.
 - Only the public key goes in the app. The secret key bypasses every rule; Settings refuses it.
 - Sessions count from 1 in the database and from 0 in the data; the current plan is 73 and up in the database, with no highest number. Sets are 1 and 2 in the database and 0 and 1 in the app.
-- `warm_up` on `sessions` is empty for rows saved before the tag existed. The app reads the database first and only then sends their tags, so an old copy never overwrites newer records. Do the same for any column added later.
+- `warm_up` on `sessions` is empty for rows saved before the tag existed. The app reads the database first and only then sends their tags, so an old copy never overwrites newer records. Do the same for any column added later, as `loadSync()` does for `freshness` on `recovery`.
 - `updated_at` decides which change is newer. A trigger skips an older change without an error; the app notices because the row is left out of the reply.
 - Removing a food marks it `deleted`; the row stays.
 - The photo is a file in the private `profile` storage bucket, as `USER_ID/photo.jpg`. Changing it counts as a change to the profile record, which is how other devices notice. It is sent just before that record, after everything else, so a failing photo never holds up the rest.
@@ -149,4 +152,5 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days`, `food_che
 20. **Extra rest** (done, merged): the gym-day pop-up offers one more rest day when a lift in that workout has stalled.
 21. **Monthly body weight** (done, merged): a weigh-in card on the Dashboard, and the weight with its change next to a stall.
 22. **Rest guide** (done, merged): Go inside a superset, a minute of rest after it, and the rest as a notification in the APK.
-23. **Food check-ins** (on the `food-check-ins` branch, waiting for my test): meals a day and eating before a workout, with a history by week. The Eat page is gone.
+23. **Food check-ins** (done, merged): meals a day and eating before a workout, with a history by week. The Eat page is gone.
+24. **Morning check-in** (on the `morning-check-in` branch, waiting for my test): hours slept and how fresh I feel, and both next to a stall.

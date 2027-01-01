@@ -116,6 +116,8 @@ alter table public.sessions drop constraint if exists sessions_session_check;
 alter table public.sessions add constraint sessions_session_check check (session >= 1);
 -- Warm-up week: true or false once the app has sent it, empty for sessions saved before the tag existed.
 alter table public.sessions add column if not exists warm_up boolean;
+-- How fresh I feel in the morning, 1 to 5. Empty: no answer, as on every day before this existed.
+alter table public.recovery add column if not exists freshness integer check (freshness between 1 and 5);
 alter table public.sets drop constraint if exists sets_session_check;
 alter table public.sets add constraint sets_session_check check (session >= 1);
 

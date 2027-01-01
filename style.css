@@ -98,8 +98,8 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance
 /* A note: its start on the page, and the full-screen page it opens. */
 button.note{display:block;width:100%;min-height:60px;padding:10px 12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;font:inherit;text-align:left;cursor:pointer}
 .note span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
-#noteBox,#tempo,#meals{position:fixed;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
-#noteBox[open],#tempo[open],#meals[open]{display:flex;flex-direction:column}
+#noteBox,#tempo,#meals,#sleep,#lift{position:fixed;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
+#noteBox[open],#tempo[open],#meals[open],#sleep[open],#lift[open]{display:flex;flex-direction:column}
 .noteHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .noteHead button{width:42px;height:42px;font-size:20px;line-height:1}
 #noteText{flex:1;min-height:0;width:100%;padding:16px;border:0;border-radius:0;outline:0;resize:none;font-size:17px;line-height:1.5}
@@ -121,27 +121,70 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .mealHead::after{content:"";flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg)}
 .stops{position:relative;display:flex;justify-content:space-between;max-width:420px;margin-top:8px}
 .stopLine{position:absolute;left:26px;right:26px;top:23px;height:6px;background:var(--line)}
-.stopLine div{height:100%;background:var(--ok)}
+.stopLine div{height:100%;background:var(--acc)}
 .stops button{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border-radius:50%;border:2px solid #5b6577;background:var(--bg);color:var(--text);font:600 17px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer}
-.stops button.on{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.stops button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
 .mealText{display:flex;align-items:center;gap:6px;min-height:22px;margin-top:12px;color:var(--mute)}
-.mealText.full{color:var(--ok)}
+.mealText.full{color:var(--acc)}
 .mealText .check{width:18px;height:18px}
 /* Meals: the history page, week by week. */
-#mealsBody{flex:1;min-height:0;width:100%;max-width:920px;margin:0 auto;padding:16px 20px;overflow:auto}
+#mealsBody,#sleepBody,#liftBody{flex:1;min-height:0;width:100%;max-width:920px;margin:0 auto;padding:16px 20px;overflow:auto}
 .week{padding-bottom:7px}
 .weekDays{display:grid;grid-template-columns:repeat(7,1fr);margin:6px 0 14px}
 .weekDays>div{display:flex;flex-direction:column;align-items:center;gap:6px}
 .weekDays .later .blocks{opacity:.45}
-.weekTick{height:18px;color:var(--ok)}
+.weekTick{height:18px;color:var(--acc)}
 .weekTick .check{width:16px;height:16px}
 .blocks{display:grid;gap:3px;width:26px}
 .blocks i{height:13px;border-radius:4px;background:var(--line)}
-.blocks i.on{background:var(--ok)}
+.blocks i.on{background:var(--acc)}
 .weekDays span{border-bottom:2px solid transparent;font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .weekDays .gym{border-color:var(--text)}
 .weekRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;border-top:1px solid var(--line);font-size:14px}
 .weekRow button{min-height:44px;margin:4px 0;border-color:#5b6577}
+.accent{color:var(--acc)}
+/* Sleep: the circle that fills, on the Dashboard card and the Sleep page. */
+.sleepRow{display:flex;align-items:center;gap:18px;margin-top:4px}
+.sleepRow>span:last-child{flex:1;min-width:0}
+.sleepRow .muted{display:block}
+.ring{display:block;position:relative;flex:none;width:104px;height:104px}
+.ring svg{display:block;width:100%;height:100%;fill:none;stroke-width:14;transform:rotate(-90deg)}
+.ring circle{stroke:var(--line)}
+.ring circle+circle{stroke:var(--acc)}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px}
+.dots{display:flex;gap:6px;margin-top:8px}
+.dots i{display:flex;align-items:center;justify-content:center;flex:0 1 30px;min-width:0;aspect-ratio:1;border-radius:50%;border:2px solid #5b6577;background:var(--bg);font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.dots i.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+#sleepBody h2{font-size:17px;margin:0}
+.sleepSet{display:flex;align-items:center;justify-content:space-between;max-width:420px;margin:14px 0 4px}
+.sleepSet .ring{width:min(160px,44vw);height:min(160px,44vw)}
+.sleepSet .ring b{font-size:34px}
+.sleepSet button{flex:none;width:60px;height:60px;padding:0;border-radius:50%;border-color:#5b6577;font-size:28px;line-height:1}
+.sleepHint{max-width:420px;margin-bottom:18px;text-align:center;font-size:13px}
+.ends{display:flex;justify-content:space-between;max-width:420px;margin-top:8px}
+.nights b{font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.nights .night{display:flex;align-items:flex-end;width:26px;height:60px;border-radius:4px;overflow:hidden;background:var(--line)}
+.nights .night i{width:100%;background:var(--acc)}
+.nights .later .night{opacity:.45}
+.nights em{color:var(--acc);font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* A stall next to sleep: the box with two lines of bars, and the lift's own page. */
+button.advice{width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+button.nightBox{display:block;width:100%;margin-top:10px;padding:12px;background:var(--bg);color:inherit;border:0;border-radius:10px;font:inherit;text-align:left;cursor:pointer}
+.ex .nightBox{margin-bottom:8px}
+.nightHead{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mute)}
+.nightBox .nightHead::after{content:"";flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.nightLine{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:12px}
+.nightLine>span:first-child{grid-column:1/-1}
+.nightLine small{font-size:13px}
+.nightLine .figure{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.nightBar{display:block;height:8px;margin-top:5px;border-radius:99px;overflow:hidden;background:var(--line)}
+.nightBar i{display:block;height:100%;border-radius:99px;background:var(--mute)}
+.nightLine.up .nightBar i{background:var(--acc)}
+.liftRow{display:grid;grid-template-columns:62px 1fr 56px 40px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.liftRow:first-child{padding-top:0;border:0;font-size:13px;color:var(--mute)}
+.liftRow>:nth-child(n+3){text-align:right}
+.liftRow .figure{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.liftRow small{display:block;margin-top:3px;font-size:13px}
 /* The tempo counter: its button on each exercise, and its full-screen page. */
 .exHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .exHead .muted{white-space:nowrap}
@@ -175,13 +218,13 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
   dialog[open]::backdrop{opacity:1}
   #menu{transform:translateX(-100%)}
   #cal,#ask{opacity:0;transform:scale(.94)}
-  #noteBox,#tempo,#meals{opacity:0;transform:translateY(10px)}
-  #menu[open],#cal[open],#ask[open],#noteBox[open],#tempo[open],#meals[open]{opacity:1;transform:none}
+  #noteBox,#tempo,#meals,#sleep,#lift{opacity:0;transform:translateY(10px)}
+  #menu[open],#cal[open],#ask[open],#noteBox[open],#tempo[open],#meals[open],#sleep[open],#lift[open]{opacity:1;transform:none}
   @starting-style{
     dialog[open]::backdrop{opacity:0}
     #menu[open]{transform:translateX(-100%)}
     #cal[open],#ask[open]{opacity:0;transform:scale(.94)}
-    #noteBox[open],#tempo[open],#meals[open]{opacity:0;transform:translateY(10px)}
+    #noteBox[open],#tempo[open],#meals[open],#sleep[open],#lift[open]{opacity:0;transform:translateY(10px)}
   }
   /* Folding cards. */
   :root{interpolate-size:allow-keywords}
@@ -191,4 +234,5 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
   .fold>summary::after{transition:transform .22s ease-out}
   /* Progress bars. */
   .bar div,.stopLine div{transition:width .5s ease-out}
+  .ring circle{transition:stroke-dasharray .4s ease-out}
 }
