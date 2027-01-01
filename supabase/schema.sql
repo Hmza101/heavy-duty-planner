@@ -93,6 +93,18 @@ create table if not exists public.gym_days (
   primary key (user_id, date)
 );
 
+-- The food check-ins: how many real meals that day, whether I ate in the two hours before the workout,
+-- and the session that was about. An answer not given is empty.
+create table if not exists public.food_checks (
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  date       date not null,
+  meals      integer check (meals between 1 and 4),
+  ate_before boolean,
+  session    integer check (session >= 1),
+  updated_at timestamptz not null,
+  primary key (user_id, date)
+);
+
 -- ---------- rules changed since the tables were first made ----------
 -- "create table if not exists" leaves an existing table as it is, so its rules are replaced here.
 -- Records are not touched. The current plan has no end, so sessions have no highest number any more.
@@ -122,7 +134,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days'] loop
+  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days', 'food_checks'] loop
     execute format('create or replace trigger keep_newest before update on public.%I
       for each row execute function public.keep_newest()', t);
 

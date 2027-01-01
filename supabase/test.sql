@@ -18,12 +18,13 @@ insert into public.sets (session, exercise, set_number, updated_at) values (1, '
 insert into public.food (id, date, kcal, updated_at) values ('test', '2026-01-02', 100, '2026-01-02T10:00:00.000Z');
 insert into public.recovery (date, updated_at) values ('2026-01-02', '2026-01-02T10:00:00.000Z');
 insert into public.gym_days (date, session, choice, updated_at) values ('2026-01-02', 73, 'skipping', '2026-01-02T10:00:00.000Z');
+insert into public.food_checks (date, meals, ate_before, session, updated_at) values ('2026-01-02', 3, true, 73, '2026-01-02T10:00:00.000Z');
 insert into storage.objects (bucket_id, name) values ('profile', '00000000-0000-4000-8000-00000000000a/photo.jpg');
 
 do $$
 declare t text; n integer; refused boolean;
 begin
-  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days'] loop
+  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days', 'food_checks'] loop
     execute format('select count(*) from public.%I', t) into n;
     if n <> 1 then raise exception 'FAILED: A should see 1 row of its own in %, saw %', t, n; end if;
   end loop;
@@ -53,6 +54,13 @@ begin
   exception when check_violation then refused := true;
   end;
   if not refused then raise exception 'FAILED: an answer other than going or skipping was saved'; end if;
+  insert into public.food_checks (date, updated_at) values ('2026-01-05', now()); -- a cleared day has no answers
+  refused := false;
+  begin
+    insert into public.food_checks (date, meals, updated_at) values ('2026-01-06', 5, now());
+  exception when check_violation then refused := true;
+  end;
+  if not refused then raise exception 'FAILED: a day with 5 meals was saved'; end if;
 end $$;
 
 -- Signed in as B: A's records must be invisible and unchangeable.
@@ -60,7 +68,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 do $$
 declare t text; n integer; refused boolean;
 begin
-  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days'] loop
+  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days', 'food_checks'] loop
     execute format('select count(*) from public.%I', t) into n;
     if n <> 0 then raise exception 'FAILED: B can read %', t; end if;
     execute format('update public.%I set updated_at = now()', t);
@@ -94,7 +102,7 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 do $$
 declare t text; refused boolean;
 begin
-  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days'] loop
+  foreach t in array array['profile', 'settings', 'sessions', 'sets', 'food', 'recovery', 'gym_days', 'food_checks'] loop
     refused := false;
     begin
       execute format('select 1 from public.%I', t);

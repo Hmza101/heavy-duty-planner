@@ -35,13 +35,13 @@ function diffDays(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T1
 
 // ---------- state ----------
 let S;
-let cur='home', selN=null, eatDate=today(), restDate=today();
+let cur='home', selN=null, restDate=today();
 function blank(){
   const splitStart=nextGymDay(today()>SPLIT_START?today():SPLIT_START);
-  return {start:today(),planStart:PLAN_START,splitStart,checkIn:addDays(splitStart,CHECK_IN),protein:150,sessions:{},food:{},recovery:{},profile:{},gymDays:{}};
+  return {start:today(),planStart:PLAN_START,splitStart,checkIn:addDays(splitStart,CHECK_IN),protein:150,sessions:{},food:{},recovery:{},profile:{},gymDays:{},foodChecks:{}};
 }
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||blank();}catch(e){S=blank();}
-  S.planStart=S.planStart||PLAN_START;S.splitStart=S.splitStart||SPLIT_START;S.checkIn=S.checkIn||addDays(S.splitStart,CHECK_IN);S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};S.gymDays=S.gymDays||{};}
+  S.planStart=S.planStart||PLAN_START;S.splitStart=S.splitStart||SPLIT_START;S.checkIn=S.checkIn||addDays(S.splitStart,CHECK_IN);S.sessions=S.sessions||{};S.food=S.food||{};S.recovery=S.recovery||{};S.profile=S.profile||{};S.gymDays=S.gymDays||{};S.foodChecks=S.foodChecks||{};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
   trackChanges();} // in sync.js: queues whatever changed for the database
 function sess(n){if(!S.sessions[n])S.sessions[n]={sets:{},done:false,note:''};S.sessions[n].sets=S.sessions[n].sets||{};return S.sessions[n];}
@@ -196,13 +196,8 @@ function avgSleep(){
   const sl=[...Array(7)].map((_,i)=>S.recovery[addDays(today(),-i)]).filter(x=>x&&x.sleep).map(x=>+x.sleep);
   return sl.length?(sl.reduce((a,b)=>a+b,0)/sl.length).toFixed(1):'–';
 }
-function foodTotals(date){
-  const list=S.food[date]||[], sum=k=>list.reduce((a,x)=>a+(+x[k]||0),0), tp=sum('protein');
-  return {tk:sum('kcal'),tp,pct:Math.min(100,Math.round(tp/(S.protein||1)*100))};
-}
 // Pages are redrawn from scratch, so each bar is drawn at its last length and then glides to the new one.
 const barAt={};
-const bar=(id,p)=>`<div class="bar"><div data-bar="${id}" data-to="${p}" style="width:${barAt[id]||0}%"></div></div>`;
 function moveBars(){
   document.querySelectorAll('main section:not(.hidden) [data-bar]').forEach(b=>{
     b.offsetWidth; // makes the browser draw the old length first
@@ -215,7 +210,7 @@ let switching=false;
 function renderHome(){
   const t=today(), done=doneCount(), next=nextSession();
   const day=diffDays(S.splitStart,t), going=answer(t)==='going'&&S.gymDays[t].n===next.n&&next.date===t;
-  const {tk,tp,pct}=foodTotals(t), avg=avgSleep(), last=lastTrained();
+  const avg=avgSleep(), last=lastTrained();
   const weighed=Object.keys(S.recovery).filter(d=>S.recovery[d]&&S.recovery[d].weight).sort().pop();
   const when=next.date===t?'Today':next.date===addDays(t,1)?'Tomorrow':showDate(next.date,LONG_DAY);
   $('tab-home').innerHTML=`
@@ -240,13 +235,7 @@ function renderHome(){
       <div class="stat"><small>${day<0?'Starts':'Week'}</small><b>${day<0?showDate(S.splitStart,{day:'numeric',month:'short'}):weekOf(t)}</b></div>
     </div>
   </button>
-  <button class="card go" data-open="eat">
-    <small>Today's food</small>
-    <div class="grid">
-      <div class="stat"><small>Calories</small><b>${tk}</b></div>
-      <div class="stat"><small>Protein</small><b>${tp} / ${S.protein} g</b>${bar('protein',pct)}</div>
-    </div>
-  </button>
+  <div class="card" id="mealCard">${mealCard()}</div>
   <button class="card go" data-open="rest">
     <small>Recovery</small>
     <div class="grid">
@@ -260,10 +249,11 @@ function renderHome(){
 $('tab-home').addEventListener('click',e=>{
   if(e.target.id==='planGoOn'){S.checkIn=addDays(today(),CHECK_IN);switching=false;save();renderHome();return;}
   if(e.target.id==='planSwitch'){switching=true;$('switchMsg').hidden=false;return;}
+  if(e.target.closest('#mealsOpen')){drawMeals();$('meals').showModal();$('mealsBody').scrollTop=0;return;}
+  const stop=e.target.closest('[data-meals]');if(stop){tapMeals(stop);return;}
   const card=e.target.closest('[data-open]');if(!card)return;
   const tab=card.dataset.open;
   if(tab==='train')selN=nextSession().n;
-  if(tab==='eat')eatDate=today();
   if(tab==='rest')restDate=today();
   document.querySelector(`nav [data-tab=${tab}]`).click();
   scrollTo(0,0);
@@ -277,6 +267,69 @@ $('tab-home').addEventListener('submit',e=>{ // the monthly weigh-in: saved as t
 });
 // The app may have been left open since yesterday.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(cur==='home')renderHome();askToday();});
+
+// ---------- food check-ins ----------
+// Two answers a day, tapped and never worked out into anything: how many real meals, and whether I ate in the
+// two hours before the workout. S.foodChecks is by date: {meals: 1 to 4, ate: true or false, n: the session it was asked for}.
+const TICK='<svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const mealsOn=d=>(S.foodChecks[d]||{}).meals||0; // 0: no answer
+const ateOn=d=>(S.foodChecks[d]||{}).ate;        // undefined or null: no answer
+function setCheck(d,values){S.foodChecks[d]={...S.foodChecks[d],...values};save();}
+// The Dashboard card: four stops on a line that fills.
+function mealCard(){
+  const t=today(), n=mealsOn(t), full=n===4;
+  return `<button type="button" class="mealHead" id="mealsOpen" aria-label="How many real meals today? Open the history"><b>How many real meals today?</b></button>
+  <div class="stops">
+    <div class="stopLine"><div data-bar="meals" data-to="${Math.max(0,n-1)/3*100}" style="width:${barAt.meals||0}%"></div></div>
+    ${[1,2,3,4].map(k=>`<button type="button" data-meals="${k}" data-day="${t}" class="${k<=n?'on':''}" aria-pressed="${k===n}" aria-label="${k} ${k===1?'meal':'meals'}">${full&&k===4?TICK:k}</button>`).join('')}
+  </div>
+  <div class="mealText${full?' full':''}" role="status">${full?TICK:''}${n?n+' of 4 meals eaten':'No answer yet'}</div>`;
+}
+function tapMeals(stop){
+  const t=today(), k=+stop.dataset.meals;
+  if(stop.dataset.day!==t){renderHome();return;} // the card is from yesterday
+  setCheck(t,{meals:k===mealsOn(t)?null:k}); // tapping the chosen stop again clears the day
+  $('mealCard').innerHTML=mealCard();moveBars();
+  document.querySelector(`#mealCard [data-meals="${k}"]`).focus({preventScroll:true});
+}
+// The history page: one card a week, from Monday, newest first.
+function trainedOn(d){ // the session done on day d, or today's that was only asked about so far. null: none
+  const done=Object.keys(S.sessions).find(n=>isDone(n)&&S.sessions[n].doneOn===d);
+  const n=done!==undefined?+done:d===today()&&typeof ateOn(d)==='boolean'?S.foodChecks[d].n:null;
+  return n==null?null:sessionAt(n);
+}
+function drawMeals(){
+  const t=today(), monday=d=>addDays(d,-((new Date(d+'T12:00:00').getDay()+6)%7)), short={month:'short',day:'numeric'};
+  const answered=Object.keys(S.foodChecks).filter(d=>mealsOn(d)||typeof ateOn(d)==='boolean');
+  const trained=Object.keys(S.sessions).filter(n=>n>=OLD&&isDone(n)&&S.sessions[n].doneOn).map(n=>S.sessions[n].doneOn);
+  const first=monday([...answered,...trained,t].sort()[0]);
+  let html='';
+  for(let w=monday(t);w>=first;w=addDays(w,-7)){
+    const days=[0,1,2,3,4,5,6].map(i=>addDays(w,i));
+    html+=`<div class="card week"><b>${w===monday(t)?'This week':`${showDate(w,short)} to ${showDate(days[6],short)}`}</b>
+    <div class="weekDays">${days.map(d=>{
+      const n=mealsOn(d);
+      return `<div class="${d>t?'later':''}" role="img" aria-label="${showDate(d,LONG_DAY)}: ${d>t?'not yet':n?n+' of 4 meals eaten':'no answer'}">
+        <div class="weekTick">${n===4?TICK:''}</div>
+        <div class="blocks">${[4,3,2,1].map(k=>`<i class="${k<=n?'on':''}"></i>`).join('')}</div>
+        <small>${showDate(d,{weekday:'short'})}</small><span class="${trainedOn(d)?'gym':''}">${+d.slice(8)}</span></div>`;}).join('')}</div>
+    ${days.map(d=>{
+      const x=trainedOn(d), ate=ateOn(d);if(!x)return '';
+      const text=`<b class="${ate===true?'goUp':ate===false?'stall':'muted'}">${ate===true?'Yes':ate===false?'No':'No answer'}</b>`;
+      return `<div class="weekRow"><span>${showDate(d,{weekday:'short'})} · ${WORKOUTS[x.workout].name}</span><span class="muted">Ate before: ${d===t&&typeof ate==='boolean'?`<button type="button" class="g" data-ate="${d}" aria-label="Ate before: ${ate?'Yes':'No'}. Tap to change">${text}</button>`:text}</span></div>`;}).join('')}
+    </div>`;
+  }
+  $('mealsBody').innerHTML=html+'<small>Each block is one meal. A line under the date is a workout day.</small>';
+}
+$('mealsBack').addEventListener('click',()=>$('meals').close());
+$('meals').addEventListener('close',()=>renderWhenFree());
+$('mealsBody').addEventListener('click',e=>{ // today's Yes or No can be switched until midnight
+  const b=e.target.closest('[data-ate]');if(!b)return;
+  const d=b.dataset.ate;
+  if(d===today())setCheck(d,{ate:!ateOn(d)});
+  drawMeals();
+  const again=$('mealsBody').querySelector('[data-ate]');if(again)again.focus({preventScroll:true});
+});
 
 // ---------- Train ----------
 function renderTrain(){
@@ -344,43 +397,6 @@ $('tab-train').addEventListener('change',e=>{
 });
 $('tab-train').addEventListener('click',e=>{
   if(e.target.id==='doneBtn'){const s=sess(selN);s.done=!s.done;s.doneOn=s.done?today():null;save();renderTrain();}
-});
-
-// ---------- Eat ----------
-function renderEat(){
-  const list=S.food[eatDate]||[];
-  const {tk,tp,pct}=foodTotals(eatDate);
-  $('tab-eat').innerHTML=`
-  <div class="card row">
-    <label class="muted">Day</label>${dateButton('eatDay',eatDate,'Day')}
-    <label class="muted" style="margin-left:auto">Protein target (g)</label><input type="number" id="protT" value="${S.protein}" style="width:100px">
-  </div>
-  <div class="card"><div class="grid">
-    <div class="stat"><small>Calories logged</small><b>${tk}</b></div>
-    <div class="stat"><small>Protein logged</small><b>${tp} g</b></div>
-    <div class="stat"><small>Protein vs your target</small><b>${pct}%</b>${bar('protein',pct)}</div>
-  </div></div>
-  <div class="card row">
-    <select id="meal"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
-    <input id="fName" placeholder="Food (e.g. chicken and rice)" style="flex:1;min-width:160px">
-    <input id="fKcal" type="number" min="0" placeholder="kcal" style="width:90px">
-    <input id="fProt" type="number" min="0" placeholder="protein g" style="width:110px">
-    <button class="p" id="addFood">Add</button>
-  </div>
-  <div class="card">${list.length?`<table>${list.map((x,i)=>`<tr><td>${esc(x.meal)}</td><td>${esc(x.name)}</td><td>${x.kcal||0} kcal</td><td>${x.protein||0} g protein</td><td><button class="g" data-del="${i}">✕</button></td></tr>`).join('')}</table>`:'<span class="muted">Nothing logged for this day yet.</span>'}</div>`;
-  moveBars();
-}
-$('tab-eat').addEventListener('change',e=>{
-  if(e.target.id==='eatDay'){eatDate=e.target.value||today();renderEat();}
-  if(e.target.id==='protT'){S.protein=+e.target.value||0;save();renderEat();}
-});
-$('tab-eat').addEventListener('click',e=>{
-  if(e.target.id==='addFood'){
-    const name=$('fName').value.trim();if(!name)return;
-    (S.food[eatDate]=S.food[eatDate]||[]).push({id:newId(),meal:$('meal').value,name,kcal:+$('fKcal').value||0,protein:+$('fProt').value||0});
-    save();renderEat();
-  }
-  if(e.target.dataset.del!==undefined){S.food[eatDate].splice(+e.target.dataset.del,1);save();renderEat();}
 });
 
 // ---------- Rest ----------
@@ -559,6 +575,7 @@ if(window.visualViewport)for(const e of ['resize','scroll'])visualViewport.addEv
 // ---------- today's workout ----------
 // On a gym day, opening the app asks: going or skipping? Closing it without an answer asks again next time.
 let askN; // the session the open pop-up is about
+let askingAte=false; // true while the pop-up asks about eating instead
 function askable(){ // today's workout, or null if there is nothing to ask
   const t=today(), next=nextSession();
   return next.date===t&&!answer(t)?next:null;
@@ -570,7 +587,7 @@ function restFor(x){
   return WORKOUTS[x.workout].ex.filter(ex=>(advice(ex,x.n)||{}).flat===2);
 }
 function drawAsk(skip){
-  const x=askable(), name=WORKOUTS[x.workout].name;askN=x.n;
+  const x=askable(), name=WORKOUTS[x.workout].name;askN=x.n;askingAte=false;$('askHead').textContent="Today's workout";
   const stalled=restFor(x), rest=stalled.length>0, moved=nextGymDay(addDays(today(),1)), REST='Rest one more day';
   const names=stalled.length>1?stalled.slice(0,-1).join(', ')+' and '+stalled[stalled.length-1]:stalled[0];
   $('askBody').innerHTML=skip
@@ -587,21 +604,44 @@ function askToday(){
 }
 // The answer may arrive from another device, or the day may end, while the pop-up is open.
 function refreshAsk(){
-  if(!$('ask').open)return;
+  if(!$('ask').open||askingAte)return;
   const x=askable();
   if(!x)$('ask').close();else if(x.n!==askN)drawAsk();
 }
 $('ask').addEventListener('click',e=>{
   const choice=e.target.dataset.ask, x=askable();
-  if(e.target===$('ask')||e.target.id==='askClose')return $('ask').close(); // the ✕, or a tap outside
+  if(e.target===$('ask')||e.target.id==='askClose')return closeAsk(); // the ✕, or a tap outside
   if(!choice)return;
+  if(askingAte){setCheck(today(),{ate:choice==='ate',n:askN});closeAsk();return;}
   if(!x||x.n!==askN)return refreshAsk();
   if(choice==='skip'||choice==='back'){drawAsk(choice==='skip');return;}
   S.gymDays[today()]={n:x.n,choice};save();
+  if(choice==='going'){ // Train opens behind the question about eating
+    selN=x.n;document.querySelector('nav [data-tab=train]').click();scrollTo(0,0);
+    if(typeof ateOn(today())==='boolean')$('ask').close();else drawAte(x.n);
+    return;
+  }
   $('ask').close();
-  if(choice==='going'){selN=x.n;document.querySelector('nav [data-tab=train]').click();scrollTo(0,0);}
-  else{renderLater=true;renderWhenFree();} // in sync.js: shows the new dates
+  renderLater=true;renderWhenFree(); // in sync.js: shows the new dates
 });
+// "Did you eat in the last two hours?" comes after Going, or else at the first Start in Train.
+function drawAte(n){
+  askN=n;askingAte=true;
+  $('askHead').textContent=WORKOUTS[sessionAt(n).workout].name;
+  $('askBody').innerHTML=`<h2 class="ate">Did you eat in the last two hours?</h2>
+    <div class="row"><button class="p" data-ask="ate">Yes</button><button class="g" data-ask="notAte">No</button></div>`;
+}
+let ateThen=null, ateAsked=''; // what to do after the question, and the day Start last asked it
+function askAte(n,then){
+  const t=today();
+  if(isDone(n)||typeof ateOn(t)==='boolean'||ateAsked===t)return then();
+  ateAsked=t;ateThen=then;
+  drawAte(n);$('ask').showModal();
+}
+// Closing it without an answer goes on too, and saves nothing.
+function closeAsk(){$('ask').close();afterAsk();}
+function afterAsk(){askingAte=false;const then=ateThen;ateThen=null;if(then)then();}
+$('ask').addEventListener('close',()=>{if(!$('ask').open)afterAsk();}); // closed with the phone's Back button or Esc
 
 // ---------- nav ----------
 $('menuBtn').addEventListener('click',()=>$('menu').showModal());
@@ -612,10 +652,10 @@ $('nav').addEventListener('click',e=>{
   if(cur==='train'&&selN<OLD)selN=null; // so Train never reopens on a session of a previous plan
   cur=b.dataset.tab;
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  ['home','train','muscles','eat','rest','plan','profile','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
+  ['home','train','muscles','rest','plan','profile','settings'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==cur));
   renderCurrent();
 });
-function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,eat:renderEat,rest:renderRest,plan:renderPlan,profile:renderProfile,settings:renderSettings})[cur]();}
+function renderCurrent(){({home:renderHome,train:renderTrain,muscles:renderMuscles,rest:renderRest,plan:renderPlan,profile:renderProfile,settings:renderSettings})[cur]();}
 
 load();
 renderHome();

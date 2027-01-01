@@ -98,8 +98,8 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance
 /* A note: its start on the page, and the full-screen page it opens. */
 button.note{display:block;width:100%;min-height:60px;padding:10px 12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;font:inherit;text-align:left;cursor:pointer}
 .note span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
-#noteBox,#tempo{position:fixed;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
-#noteBox[open],#tempo[open]{display:flex;flex-direction:column}
+#noteBox,#tempo,#meals{position:fixed;inset:0 0 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--text)}
+#noteBox[open],#tempo[open],#meals[open]{display:flex;flex-direction:column}
 .noteHead{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .noteHead button{width:42px;height:42px;font-size:20px;line-height:1}
 #noteText{flex:1;min-height:0;width:100%;padding:16px;border:0;border-radius:0;outline:0;resize:none;font-size:17px;line-height:1.5}
@@ -112,8 +112,36 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .bodyWeight{margin-top:4px;font-size:13px;color:var(--mute)}
 .card .bodyWeight{margin-top:8px}
 .ex .bodyWeight{margin-top:2px}
+#ask .ate{margin:8px 0 16px}
 #askBody .bodyWeight{margin:-6px 0 14px}
 #weighKg{width:110px}
+/* Meals: the Dashboard card, a line with four stops. */
+.check{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.mealHead{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:-10px;padding:0;background:none;border:0;color:inherit;font:inherit;font-size:17px;text-align:left;cursor:pointer}
+.mealHead::after{content:"";flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.stops{position:relative;display:flex;justify-content:space-between;max-width:420px;margin-top:8px}
+.stopLine{position:absolute;left:26px;right:26px;top:23px;height:6px;background:var(--line)}
+.stopLine div{height:100%;background:var(--ok)}
+.stops button{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border-radius:50%;border:2px solid #5b6577;background:var(--bg);color:var(--text);font:600 17px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer}
+.stops button.on{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.mealText{display:flex;align-items:center;gap:6px;min-height:22px;margin-top:12px;color:var(--mute)}
+.mealText.full{color:var(--ok)}
+.mealText .check{width:18px;height:18px}
+/* Meals: the history page, week by week. */
+#mealsBody{flex:1;min-height:0;width:100%;max-width:920px;margin:0 auto;padding:16px 20px;overflow:auto}
+.week{padding-bottom:7px}
+.weekDays{display:grid;grid-template-columns:repeat(7,1fr);margin:6px 0 14px}
+.weekDays>div{display:flex;flex-direction:column;align-items:center;gap:6px}
+.weekDays .later .blocks{opacity:.45}
+.weekTick{height:18px;color:var(--ok)}
+.weekTick .check{width:16px;height:16px}
+.blocks{display:grid;gap:3px;width:26px}
+.blocks i{height:13px;border-radius:4px;background:var(--line)}
+.blocks i.on{background:var(--ok)}
+.weekDays span{border-bottom:2px solid transparent;font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.weekDays .gym{border-color:var(--text)}
+.weekRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;border-top:1px solid var(--line);font-size:14px}
+.weekRow button{min-height:44px;margin:4px 0;border-color:#5b6577}
 /* The tempo counter: its button on each exercise, and its full-screen page. */
 .exHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .exHead .muted{white-space:nowrap}
@@ -147,13 +175,13 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
   dialog[open]::backdrop{opacity:1}
   #menu{transform:translateX(-100%)}
   #cal,#ask{opacity:0;transform:scale(.94)}
-  #noteBox,#tempo{opacity:0;transform:translateY(10px)}
-  #menu[open],#cal[open],#ask[open],#noteBox[open],#tempo[open]{opacity:1;transform:none}
+  #noteBox,#tempo,#meals{opacity:0;transform:translateY(10px)}
+  #menu[open],#cal[open],#ask[open],#noteBox[open],#tempo[open],#meals[open]{opacity:1;transform:none}
   @starting-style{
     dialog[open]::backdrop{opacity:0}
     #menu[open]{transform:translateX(-100%)}
     #cal[open],#ask[open]{opacity:0;transform:scale(.94)}
-    #noteBox[open],#tempo[open]{opacity:0;transform:translateY(10px)}
+    #noteBox[open],#tempo[open],#meals[open]{opacity:0;transform:translateY(10px)}
   }
   /* Folding cards. */
   :root{interpolate-size:allow-keywords}
@@ -162,5 +190,5 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
   summary{transition:transform .12s ease-out,margin .22s ease-out}
   .fold>summary::after{transition:transform .22s ease-out}
   /* Progress bars. */
-  .bar div{transition:width .5s ease-out}
+  .bar div,.stopLine div{transition:width .5s ease-out}
 }

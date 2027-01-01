@@ -11,7 +11,7 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 
 - `index.html`: the page, with the side menu and empty tab sections
 - `style.css`: all styles
-- `app.js`: plan logic, the Dashboard and the four tabs, the calendar, the menu and saving
+- `app.js`: plan logic, the Dashboard and its tabs, the meals history, the calendar, the menu and saving
 - `muscles.js`: the Muscle groups page: each group's machines, instructions and pictures. Loaded before `app.js`. `move` adds a moving picture (`NAME-move.svg`); a phone set to remove animations shows the finish drawing instead
 - `pictures/`: my own drawings, made with Claude Design: a start and a finish for each exercise. The six for the Heavy Duty workouts and the two moving ones were drawn by Claude Code in the same style, approved by me. New ones also go in `PICTURES` in `sw.js`, and moving ones in `MOVING`
 - `tempo.js`: the tempo counter: its timing, voice, beeps and page, and the rest guide after each set. Loaded after `app.js`
@@ -27,13 +27,13 @@ Moved out of CLAUDE.md so it loads only when needed. Keep it up to date on the s
 - `supabase/test.sql`: checks that strangers are kept out. I run it after every change to `schema.sql`; it should say "All checks passed"
 - `apps-script/Code.gs`: the old Google Sheet backend, not used by the app any more
 
-Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderEat`, `renderRest`, `renderPlan`; `renderMuscles` is in `muscles.js`, `renderProfile` in `profile.js` and `renderSettings` in `sync.js`) that redraws it from the saved data.
+Each tab has one render function in `app.js` (`renderHome`, `renderTrain`, `renderRest`, `renderPlan`; `renderMuscles` is in `muscles.js`, `renderProfile` in `profile.js` and `renderSettings` in `sync.js`) that redraws it from the saved data.
 
 The Dashboard (`home`) is the first page. Its cards open the page they are about. Dates are picked with `dateButton()`, the app's own calendar, not `<input type="date">`. For the date of birth it also has month and year lists. Notes are written on a full-screen page (`#noteBox`) that opens from `noteButton()` and saves as you type.
 
 Movement is all in one block at the end of `style.css` (my choices): buttons and cards shrink when pressed, pages fade and rise, and the menu, calendar, notes, folding cards and progress bars move smoothly. It is off when the phone is set to remove animations.
 
-Profile (my choices): it opens from the side menu. Current weight comes from Rest and the protein target from Eat; Profile only shows them. Progress records use the second set of each exercise from both plans: best lift, and improvements of the latest session over the one before.
+Profile (my choices): it opens from the side menu. Current weight comes from Rest; Profile only shows it. Progress records use the second set of each exercise from both plans: best lift, and improvements of the latest session over the one before.
 
 ## Android app
 
@@ -71,6 +71,9 @@ Profile (my choices): it opens from the side menu. Current weight comes from Res
 - Rest guide (my choices): stopping the tempo counter with at least 1 rep moves on to the next exercise in the plan's order. Inside a superset (`into`) it says Go and shows the second exercise, with no timer. After a superset or a single exercise, a 1-minute rest (`REST` in `tempo.js`) counts down with the weight boxes and Skip rest; the voice says 3, 2, 1, Go. The next exercise always waits for a tap on Start. After the last one: no rest, "Workout finished", and I still mark the session done myself. Typing reps by hand starts nothing.
 - Workout notification (my choices, APK only): the count, beeps and voice go on while the phone is locked or another app is open. `WorkoutService.java` keeps the app running for that, from Start until the counter page closes, and Android requires its notification to show the whole time. It has Stop during a set and Start when an exercise is waiting, and during a rest the time is in its title, because Samsung's pill shows no clock of its own. `tempo.js` does all the counting; `RestTimer.java` connects the two, and sends a pulse ten times a second because Android slows a hidden page's timers. The notification makes no sound: the voice says 3, 2, 1, Go. Android asks for permission once, at the first Start. It has normal importance with its sound off, because phones can keep "silent" ones off the lock screen. In Samsung's Now Bar (the pill) it needs "Live notifications for all apps" in Developer options. Do not use the `ongoingActivityNoti.automation` label instead: it worked, but showed Gemini's name and icon. On the website, leaving the page still stops the count.
 - The palms-up pulldown has two names, one per workout, so each keeps its own last weight and best lift (my choice).
+- Food check-ins (my choices): taps only, and nothing is ever worked out from them: no calories, protein, averages or totals. A Dashboard card, "How many real meals today?", has four stops on a line that fills. I can tap it all day and change it until midnight; 4 shows a tick, and tapping the chosen stop again clears the day. A day without an answer stays empty and is not asked about later. "Did you eat in the last two hours?" comes right after Going, in the same pop-up, or else at the first Start in Train (`askAte()`). Closing it goes on without saving; after Going it is asked once more at the first Start, then not again that day. The card's title opens a full-screen history (`#meals`), week by week, with each workout done and its Yes, No or No answer. Today's Yes or No can be switched there.
+- The Eat page, with calories and protein, was removed (my choice). Its foods and the protein target are kept in the data, the database and backups, but no page shows them.
+- New layouts are designed in Claude Design first, with a few options for me to pick from (my choice).
 - Check-in (my choice): a Dashboard card, first 4 weeks after the start, with Continue or Switch. Continue changes nothing and shows the card again 4 weeks later. Switch only says to tell Claude the new plan, because there is no other plan yet. A new start date moves the check-in to 4 weeks after it.
 - `schedule()` lists the plans up to the next check-in, always with the coming week, the next session and everything logged.
 - Two previous plans are kept as history, 12 weeks each, shown as 1 to 36. Sessions 0 to 35: workouts A and B alternating, learning phase in weeks 1-2. Sessions 36 to 71: one full body learning week, then Push, Pull, Legs. The learning phase has Set 1 and Set 2, the rest Warm-up and Working set. The current plan is 72 and up.
@@ -86,12 +89,13 @@ The planner's records are in `localStorage` under `mentzer-planner-v1`:
 - `planStart`: the second plan's (push, pull, legs) start date
 - `splitStart`: the current plan's start date
 - `checkIn`: the day the check-in card shows next
-- `protein`: daily protein target in grams
+- `protein`: daily protein target in grams, not shown any more
 - `sessions`: by session number, from 0: `{sets, done, doneOn, note, warmUp}`. `warmUp` is only there once the tag was ticked, unticked or read from the database; `isWarmUp()` works it out otherwise. `sets` is by exercise name, then `0-w`, `0-r`, `1-w`, `1-r` (first or second set, weight or reps)
-- `food`: by date, a list of `{id, meal, name, kcal, protein}`
+- `food`: by date, a list of `{id, meal, name, kcal, protein}`, from the old Eat page, not shown any more
 - `profile`: `{name, birth, height, target, hasPhoto, photo}`. `photo` is a 400-pixel square JPEG as text
 - `recovery`: by date: `{sleep, water, sore, weight, notes}`
 - `gymDays`: by date: `{n, choice}`, the session and `going` or `skipping`
+- `foodChecks`: by date: `{meals, ate, n}`: 1 to 4 meals, true or false for eating in the two hours before the workout, and the session that was asked about. A missing answer is empty or null
 
 Three more keys belong to `sync.js`: `mentzer-planner-photo-v1` (whether the photo still has to be sent or fetched), `mentzer-planner-sync-v1` (the last known copy of each record, when it changed, and whether it is waiting to be sent) and `mentzer-planner-connection-v1` (the project URL, public key, email and sign-in passes, on the device only; never the password).
 
@@ -108,7 +112,7 @@ Three more keys belong to `sync.js`: `mentzer-planner-photo-v1` (whether the pho
 
 ## Database
 
-Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days` and `profile`; `supabase/schema.sql` is the exact list.
+Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days`, `food_checks` and `profile`; `supabase/schema.sql` is the exact list.
 
 - Only I use the app. My account is made in the Supabase dashboard, and new sign-ups are turned off.
 - Every row has a `user_id`. Row Level Security lets an account see and change only its own rows; signed-out visitors get nothing.
@@ -143,5 +147,6 @@ Tables `settings`, `sessions`, `sets`, `food`, `recovery`, `gym_days` and `profi
 18. **Warm-up weights** (done, merged): worked out from the working weight, shown in Train. The same branch adds the weight box after the tempo counter, and the "last" hints now look past sessions where the box was left empty.
 19. **Progression** (done, merged): says when to go up in weight and when a lift has stalled.
 20. **Extra rest** (done, merged): the gym-day pop-up offers one more rest day when a lift in that workout has stalled.
-21. **Monthly body weight** (on the `bodyweight-log` branch, waiting for my test): a weigh-in card on the Dashboard, and the weight with its change next to a stall.
-22. **Rest guide** (on the `rest-guide` branch, waiting for my test): Go inside a superset, a minute of rest after it, and the rest as a notification in the APK.
+21. **Monthly body weight** (done, merged): a weigh-in card on the Dashboard, and the weight with its change next to a stall.
+22. **Rest guide** (done, merged): Go inside a superset, a minute of rest after it, and the rest as a notification in the APK.
+23. **Food check-ins** (on the `food-check-ins` branch, waiting for my test): meals a day and eating before a workout, with a history by week. The Eat page is gone.

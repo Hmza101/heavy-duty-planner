@@ -57,7 +57,6 @@ function renderProfile(){
   </div></div>
   <div class="card"><b>Goals</b><div class="grid" style="margin-top:10px">
     ${number('target','Target weight (kg)','0.1')}
-    <div class="stat"><small>Daily protein target, from Eat</small><b>${S.protein} g</b></div>
   </div></div>
   <div class="card"><b>Weight towards target</b><div class="grid" id="weightStats" style="margin-top:10px">${weightStats()}</div></div>
   <div class="card"><b>Sessions completed</b><div class="grid" style="margin-top:10px">

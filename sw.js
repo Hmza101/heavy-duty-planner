@@ -4,7 +4,7 @@
 // Change VERSION every time any file in FILES changes. That is how phones notice an update:
 // the new files download in the background and are used after the app is fully closed and reopened.
 
-const VERSION='19';
+const VERSION='20';
 const PREFIX='heavy-duty-planner-', CACHE=PREFIX+VERSION;
 const PICTURES=['pec-deck','incline-machine-press','flat-machine-chest-press','incline-dumbbell-press','straight-arm-pulldown','lat-pulldown','seated-cable-row','dumbbell-lateral-raise','seated-dumbbell-shoulder-press','reverse-pec-deck','dumbbell-curl','hammer-curl','triceps-pushdown','overhead-triceps-extension','leg-extension','leg-press','hack-squat','goblet-squat','lying-leg-curl','standing-calf-raise','cable-crunch',
   'palms-up-pulldown','palms-up-pulldown-biceps','deadlift','rear-delt-raise','dips','sit-up'];
