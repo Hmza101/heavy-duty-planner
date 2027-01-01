@@ -12,10 +12,11 @@ const WORKOUTS={
   Legs:{name:'Legs',ex:['Leg Extension','Leg Press','Leg Curl','Standing Calf Raise','Cable Crunch']},
   // The current plan. reps: the target rep range of every exercise in the workout, shown in Train.
   // into: exercises that go straight into the one after them, with no rest.
+  // warm: exercises that show warm-up weights: the first of each muscle group, and Deadlift.
   // The two palms-up pulldowns have their own names, so each keeps its own last weight and best lift.
-  'Chest and back':{name:'Chest and back',reps:'6–10',ex:['Pec Deck','Incline Machine Press','Straight-Arm Pulldown','Palms-Up Pulldown','Deadlift'],into:['Pec Deck','Straight-Arm Pulldown']},
-  'Legs and abs':{name:'Legs and abs',reps:'12–20',ex:['Leg Extension','Leg Press','Standing Calf Raise','Sit-Up'],into:['Leg Extension']},
-  'Shoulders and arms':{name:'Shoulders and arms',reps:'6–10',ex:['Dumbbell Lateral Raise','Rear Delt Raise','Palms-Up Pulldown (biceps)','Triceps Pushdown','Dips'],into:['Triceps Pushdown']}
+  'Chest and back':{name:'Chest and back',reps:'6–10',ex:['Pec Deck','Incline Machine Press','Straight-Arm Pulldown','Palms-Up Pulldown','Deadlift'],into:['Pec Deck','Straight-Arm Pulldown'],warm:['Pec Deck','Straight-Arm Pulldown','Deadlift']},
+  'Legs and abs':{name:'Legs and abs',reps:'12–20',ex:['Leg Extension','Leg Press','Standing Calf Raise','Sit-Up'],into:['Leg Extension'],warm:['Leg Extension','Standing Calf Raise','Sit-Up']},
+  'Shoulders and arms':{name:'Shoulders and arms',reps:'6–10',ex:['Dumbbell Lateral Raise','Rear Delt Raise','Palms-Up Pulldown (biceps)','Triceps Pushdown','Dips'],into:['Triceps Pushdown'],warm:['Dumbbell Lateral Raise','Palms-Up Pulldown (biceps)','Triceps Pushdown']}
 };
 const SPLIT=['Chest and back','Legs and abs','Shoulders and arms'];
 // True inside the Android app (the APK), false on the website.
@@ -96,6 +97,19 @@ function schedule(){ // the sessions of all plans, so schedule()[n] is session n
 }
 const currentPlan=()=>schedule().slice(OLD);
 function lastFor(ex,n){for(let k=n-1;k>=0;k--){const x=S.sessions[k];if(x&&x.sets&&x.sets[ex]&&Object.keys(x.sets[ex]).length)return x.sets[ex];}return null;}
+
+// The warm-up line of an exercise: about 70% of the working weight for 7-10 easy reps, then about 90% for 2-3,
+// each to the nearest 2.5 kg. The working weight is today's, or the last one logged before session n.
+// Empty if there is no weight yet. A set is left out when it rounds to nothing, to the next set or to the working weight.
+function warmUpText(ex,n){
+  const at=k=>+(((S.sessions[k]||{}).sets||{})[ex]||{})['1-w']||0;
+  let work=at(n);
+  for(let k=n-1;k>=0&&!(work>0);k--)work=at(k);
+  const [easy,near]=[70,90].map(p=>Math.round(work*p/250)*2.5), sets=[];
+  if(easy>0&&easy<near)sets.push(`${easy} kg × 7–10`);
+  if(near>0&&near<work)sets.push(`${near} kg × 2–3`);
+  return sets.length?'Warm-up: '+sets.join(', '):'';
+}
 
 // The latest day a session was actually marked done (not its planned date).
 function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.doneOn).map(x=>x.doneOn).sort().pop()||null;}
@@ -199,7 +213,7 @@ function renderTrain(){
   const exercise=ex=>{
     const v=s.sets[ex]||{}, pv=lastFor(ex,selN)||{};
     return `<div class="ex">${old?`<b>${esc(ex)}</b>`:`<div class="exHead"><span><b>${esc(ex)}</b> <span class="muted">· ${w.reps} reps</span></span>
-      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>`}
+      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>${(w.warm||[]).includes(ex)?`<div class="muted" data-warm="${esc(ex)}">${warmUpText(ex,selN)}</div>`:''}`}
       <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${pv[i+'-w']!=null?'last '+esc(pv[i+'-w']):'kg'}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
@@ -233,7 +247,9 @@ function renderTrain(){
 }
 $('tab-train').addEventListener('input',e=>{
   const el=e.target;
-  if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();}
+  if(el.dataset.ex){const s=sess(selN);s.sets[el.dataset.ex]=s.sets[el.dataset.ex]||{};s.sets[el.dataset.ex][el.dataset.k]=el.value;save();
+    const line=[...document.querySelectorAll('#tab-train [data-warm]')].find(x=>x.dataset.warm===el.dataset.ex);
+    if(line)line.textContent=warmUpText(el.dataset.ex,selN);}
 });
 $('tab-train').addEventListener('change',e=>{
   if(e.target.id==='pick'){selN=+e.target.value;renderTrain();}
