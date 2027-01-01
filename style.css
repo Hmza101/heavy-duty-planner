@@ -108,6 +108,12 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .stall{color:var(--warn)}
 .advice{display:flex;justify-content:space-between;gap:12px;margin-top:8px}
 .advice span:last-child{text-align:right}
+/* The monthly body weight: its line next to a stall, and its box on the Dashboard. */
+.bodyWeight{margin-top:4px;font-size:13px;color:var(--mute)}
+.card .bodyWeight{margin-top:8px}
+.ex .bodyWeight{margin-top:2px}
+#askBody .bodyWeight{margin:-6px 0 14px}
+#weighKg{width:110px}
 /* The tempo counter: its button on each exercise, and its full-screen page. */
 .exHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .exHead .muted{white-space:nowrap}
