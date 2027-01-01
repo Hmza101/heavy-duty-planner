@@ -115,6 +115,40 @@ function warmUpText(ex,n){
   return sets.length?'Warm-up: '+sets.join(', '):'';
 }
 
+// ---------- progression ----------
+// Advice for an exercise of the current plan, from its sessions before session n that are marked done, have both
+// weight and reps, and are not warm-up week. Null, or {up, text, short}: text is for Train, short for the Dashboard.
+// Top of the rep range reached: 10% more weight, to the nearest 2.5 kg and at least one step up.
+// No gain twice in a row: a stall, so more rest. Two more with no gain: negatives or forced reps, but not in the
+// test month, the first 4 weeks of the plan. It is only text and changes nothing.
+const better=(a,b)=>a.kg>b.kg||(a.kg===b.kg&&a.reps>b.reps);
+function advice(ex,n=Infinity){
+  const logs=Object.keys(S.sessions).map(Number).filter(k=>k>=OLD&&k<n&&isDone(k)&&!isWarmUp(k)).sort((a,b)=>a-b)
+    .map(k=>(S.sessions[k].sets||{})[ex]||{}).map(v=>({kg:+v['1-w']||0,reps:+v['1-r']||0})).filter(x=>x.kg>0&&x.reps>0);
+  const last=logs[logs.length-1];
+  if(!last)return null;
+  const top=+WORKOUTS[SPLIT.find(w=>WORKOUTS[w].ex.includes(ex))].reps.split('–')[1];
+  if(last.reps>=top){
+    const kg=Math.max(Math.round(last.kg*110/250)*2.5,(Math.floor(last.kg/2.5)+1)*2.5);
+    return {up:true,text:`↑ Last time ${last.kg} kg × ${last.reps}. Go up to ${kg} kg`,short:`↑ Go up to ${kg}\u00a0kg`};
+  }
+  let flat=0; // sessions in a row with no gain
+  for(let i=logs.length-1;i>0&&!better(logs[i],logs[i-1]);i--)flat++;
+  if(flat<2)return null;
+  return flat>=4&&today()>=addDays(S.splitStart,CHECK_IN)
+    ?{up:false,text:'Still stalled. Try negatives or forced reps',short:'Still stalled: negatives or forced reps'}
+    :{up:false,text:'Stalled. Give this group more rest',short:'Stalled: more rest'};
+}
+function adviceLine(ex){
+  const a=advice(ex,selN);
+  return a?`<div class="${a.up?'goUp':'stall'}">${a.text}</div>`:'';
+}
+function adviceCard(){
+  const rows=SPLIT.flatMap(w=>WORKOUTS[w].ex).map(ex=>[ex,advice(ex)]).filter(([,a])=>a)
+    .map(([ex,a])=>`<div class="advice"><span>${esc(ex)}</span><span class="${a.up?'goUp':'stall'}">${a.short}</span></div>`).join('');
+  return rows?`<button class="card go" data-open="train"><small>Progression</small>${rows}</button>`:'';
+}
+
 // The latest day a session was actually marked done (not its planned date).
 function lastTrained(){return Object.values(S.sessions).filter(x=>x&&x.done&&x.doneOn).map(x=>x.doneOn).sort().pop()||null;}
 
@@ -160,6 +194,7 @@ function renderHome(){
     <div class="muted">Session ${next.no} · Week ${next.week}</div>
     <button class="p" style="margin-top:12px">${going?'Back to the session':'Open in Train'}</button>
   </div>
+  ${adviceCard()}
   <button class="card go" data-open="plan">
     <small>Programme progress</small>
     <div class="grid">
@@ -217,7 +252,7 @@ function renderTrain(){
   const exercise=ex=>{
     const v=s.sets[ex]||{}, hint=(key,none)=>{const x=lastFor(ex,selN,key);return x!=null?'last '+esc(x):none;};
     return `<div class="ex">${old?`<b>${esc(ex)}</b>`:`<div class="exHead"><span><b>${esc(ex)}</b> <span class="muted">· ${w.reps} reps</span></span>
-      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>${(w.warm||[]).includes(ex)?`<div class="muted" data-warm="${esc(ex)}">${warmUpText(ex,selN)}</div>`:''}`}
+      <button type="button" class="g" data-tempo="${esc(ex)}" aria-label="Start the tempo counter for ${esc(ex)}">Start</button></div>${adviceLine(ex)}${(w.warm||[]).includes(ex)?`<div class="muted" data-warm="${esc(ex)}">${warmUpText(ex,selN)}</div>`:''}`}
       <div class="row" style="margin-top:8px">${rows.map(([i,lb])=>`<div class="set">
         <span class="muted" style="width:82px">${lb}</span>
         <input type="number" min="0" step="0.5" placeholder="${hint(i+'-w','kg')}" value="${esc(v[i+'-w']??'')}" data-ex="${esc(ex)}" data-k="${i}-w" style="width:110px">
