@@ -189,7 +189,7 @@ function endRest(){
 function backFromTempo(){if(!stopTempo())$('tempo').close();}
 
 $('tab-train').addEventListener('click',e=>{
-  const b=e.target.closest('[data-tempo]');if(b)startTempo(b.dataset.tempo);
+  const b=e.target.closest('[data-tempo]');if(b)askAte(selN,()=>startTempo(b.dataset.tempo)); // in app.js: asks about eating first, once a day
 });
 $('tempoWeight').addEventListener('input',e=>logSet(e.target.dataset.weigh,'1-w',e.target.value));
 $('tempoGo').addEventListener('click',()=>startTempo(tempo.next));

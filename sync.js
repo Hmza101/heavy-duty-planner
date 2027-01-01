@@ -21,9 +21,10 @@ const COLUMNS={
   food:{id:'text',date:'text',meal:'text',name:'text',kcal:'number',protein_g:'number',deleted:'yesno'},
   recovery:{date:'text',sleep_hours:'number',water_litres:'number',soreness:'number',body_weight_kg:'number',notes:'text'},
   gym_days:{date:'text',session:'number',choice:'text'},
+  food_checks:{date:'text',meals:'number',ate_before:'maybe',session:'number'},
   profile:{name:'text',birth_date:'date',height_cm:'number',target_weight_kg:'number',has_photo:'yesno'} // one record
 };
-const UNIQUE={settings:['setting'],sessions:['session'],sets:['session','exercise','set_number'],food:['id'],recovery:['date'],gym_days:['date'],profile:[]};
+const UNIQUE={settings:['setting'],sessions:['session'],sets:['session','exercise','set_number'],food:['id'],recovery:['date'],gym_days:['date'],food_checks:['date'],profile:[]};
 const rowKey=table=>['user_id',...UNIQUE[table]];
 
 let known={};    // key -> {table, r: the record, at: when it changed, wait: 1 if the database does not have it yet}
@@ -31,7 +32,6 @@ let conn=null;   // {url, key, email, user, access, refresh, until}
 let problem='';  // why the last sync failed
 let renderLater=false, sendTimer, retryTimer, queue=Promise.resolve();
 
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const isDate=v=>{if(!/^\d{4}-\d\d-\d\d$/.test(v))return false;const d=new Date(v+'T12:00:00');return !isNaN(d)&&iso(d)===v;}; // a real day: not 31 February
 const keyOf=(table,r)=>JSON.stringify([table,...UNIQUE[table].map(c=>r[c])]);
 const waiting=()=>Object.values(known).filter(k=>k.wait);
@@ -49,6 +49,7 @@ function clean(table,raw){
   return out;
 }
 const isAnswer=(n,choice)=>n>=OLD&&!!sessionAt(n)&&(choice==='going'||choice==='skipping');
+const isMeals=v=>[1,2,3,4].includes(v);
 function recordsOf(state){
   const out={}, add=(table,raw)=>{const r=clean(table,raw);out[keyOf(table,r)]={table,r};};
   const at=(o)=>Object.entries(o||{}).filter(([,v])=>v&&typeof v==='object');
@@ -71,6 +72,8 @@ function recordsOf(state){
     add('recovery',{date,sleep_hours:r.sleep,water_litres:r.water,soreness:r.sore,body_weight_kg:r.weight,notes:r.notes});
   for(const [date,g] of at(state.gymDays))if(isDate(date)&&isAnswer(g.n,g.choice))
     add('gym_days',{date,session:g.n+1,choice:g.choice});
+  for(const [date,c] of at(state.foodChecks))if(isDate(date)) // a cleared day is sent too, with empty answers
+    add('food_checks',{date,meals:isMeals(c.meals)?c.meals:null,ate_before:c.ate,session:Number.isInteger(c.n)&&sessionAt(c.n)?c.n+1:null});
   const p=state.profile;
   if(p&&typeof p==='object'&&Object.keys(p).length) // an untouched profile must not overwrite the database's
     add('profile',{name:String(p.name??'').slice(0,100),birth_date:p.birth,height_cm:p.height,target_weight_kg:p.target,has_photo:!!p.hasPhoto});
@@ -119,6 +122,10 @@ function putRecord(table,r){
     if(!isDate(r.date)||!isAnswer(r.session-1,r.choice))return false;
     S.gymDays[r.date]={n:r.session-1,choice:r.choice};
   }
+  if(table==='food_checks'){
+    if(!isDate(r.date)||(r.meals!==null&&!isMeals(r.meals)))return false;
+    S.foodChecks[r.date]={meals:r.meals,ate:r.ate_before,n:r.session===null?null:r.session-1};
+  }
   if(table==='profile'){
     Object.assign(S.profile,{name:r.name,birth:r.birth_date,height:text(r.height_cm),target:text(r.target_weight_kg),hasPhoto:r.has_photo});
     if(!r.has_photo)S.profile.photo='';
@@ -130,6 +137,7 @@ function dropRecord(table,r){
   if(table==='profile'){S.profile={};photoTodo('');}
   if(table==='recovery')delete S.recovery[r.date];
   if(table==='gym_days')delete S.gymDays[r.date];
+  if(table==='food_checks')delete S.foodChecks[r.date];
   if(table==='food')putRecord(table,{...r,deleted:true});
   if(table==='sets')putRecord(table,{...r,weight_kg:null,reps:null});
   if(table==='sessions')putRecord(table,{...r,done:false,done_on:'',note:'',warm_up:null});
@@ -323,8 +331,8 @@ function sync(readFirst){
 function renderWhenFree(){
   refreshAsk(); // in app.js: the going or skipping pop-up
   const busy=document.activeElement&&document.activeElement.closest('main input,main select,#noteBox');
-  const halfTyped=cur==='eat'&&['fName','fKcal','fProt'].some(id=>$(id)&&$(id).value);
-  if(renderLater&&!busy&&!halfTyped&&cur!=='settings'){renderLater=false;renderCurrent();}
+  if(renderLater&&$('meals').open)drawMeals();
+  if(renderLater&&!busy&&cur!=='settings'){renderLater=false;renderCurrent();}
 }
 
 // ---------- status ----------
