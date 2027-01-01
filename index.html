@@ -49,13 +49,16 @@
   <div class="tempoBody">
     <div id="tempoBig"></div>
     <div id="tempoSmall" class="muted"></div>
-    <p>Reps done: <b id="tempoReps"></b><br><span class="muted" id="tempoTarget"></span></p>
-    <label id="tempoWeight" class="hidden">Weight <input type="number" min="0" step="0.5" id="tempoKg"> kg</label>
+    <div id="tempoNext"></div>
+    <p id="tempoInfo">Reps done: <b id="tempoReps"></b><br><span class="muted" id="tempoTarget"></span></p>
+    <div id="tempoWeight"></div>
     <p class="muted hidden" id="tempoVoice">No voice works here, so only the beeps count. On the phone, check Text-to-speech in Android's settings.</p>
   </div>
   <div class="tempoFoot">
     <button class="p" id="tempoStop">Stop</button>
-    <button class="g hidden" id="tempoClose">Close</button>
+    <button class="p" id="tempoGo">Start</button>
+    <button class="g" id="tempoSkip">Skip rest</button>
+    <button class="g" id="tempoClose">Close</button>
   </div>
 </dialog>
 <main>

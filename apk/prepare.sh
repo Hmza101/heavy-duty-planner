@@ -24,8 +24,17 @@ res=android/app/src/main/res
 rm -rf "$res"/drawable* "$res"/mipmap*
 cp -r apk/res/. "$res/"
 
-# No Android cloud backup: the sign-in must stay on the phone.
+# The rest timer's notification. The permissions: to show notifications, to keep the timer at the very top, and to
+# end on the exact second (Android 12 knows that one by another name).
+java=android/app/src/main/java/io/github/hmza101/heavyduty
+test -f "$java/MainActivity.java"
+cp apk/MainActivity.java apk/RestTimer.java "$java/"
 manifest=android/app/src/main/AndroidManifest.xml
+sed -i 's|^    </application>|        <receiver android:name=".RestTimer$Over" android:exported="false" />\n&\n\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />|' "$manifest"
+grep -qF '.RestTimer$Over' "$manifest"
+grep -q 'USE_EXACT_ALARM' "$manifest"
+
+# No Android cloud backup: the sign-in must stay on the phone.
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' "$manifest"
 grep -q 'android:allowBackup="false"' "$manifest"
 

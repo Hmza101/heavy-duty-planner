@@ -119,14 +119,17 @@ button.note{display:block;width:100%;min-height:60px;padding:10px 12px;backgroun
 .exHead .muted{white-space:nowrap}
 .exHead button{flex:none;min-height:40px}
 .tempoBody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:16px;text-align:center;font-size:18px}
-#tempoKg{width:130px;min-height:52px;margin:0 6px;font-size:22px;text-align:center}
+#tempo .hidden{display:none}
+#tempoWeight{width:100%;margin-top:14px}
+#tempoWeight label{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(320px,100%);margin:0 auto 10px;text-align:left}
+#tempoWeight input{flex:none;width:120px;min-height:52px;margin-left:auto;font-size:22px;text-align:center}
+#tempoNext{font-size:26px;font-weight:600;line-height:1.3}
 #tempoBig{font-size:72px;font-weight:700;line-height:1.1}
 #tempoSmall{min-height:1.2em;font-size:48px;line-height:1.2}
 #tempoReps{font-size:28px}
 .tempoFoot{padding:16px}
 .tempoFoot button{display:block;width:100%;min-height:64px;font-size:20px}
-.tempoFoot .hidden{display:none}
-#tempoStop{min-height:136px;font-size:28px}
+#tempoStop,#tempoGo{min-height:136px;font-size:28px}
 /* Movement. All of it is off when the phone is set to remove animations. Older phones skip what they do not know. */
 @media(prefers-reduced-motion:no-preference){
   /* Buttons and cards shrink a little while pressed. */

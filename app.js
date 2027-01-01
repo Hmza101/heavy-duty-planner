@@ -624,12 +624,12 @@ askToday();
 // ---------- installed app ----------
 // sw.js keeps a copy of the website on the device, so it opens with no internet. The APK has its files built in.
 if(!IN_APK&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // without it, the app still works online
-// The phone's Back button: stop the tempo counter, close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
+// The phone's Back button: stop the tempo counter or the rest, close the menu, calendar, note or pop-up, then go to the Dashboard, then leave the app.
 if(IN_APK){
   const phone=Capacitor.registerPlugin('App');
   phone.addListener('backButton',()=>{
     const open=document.querySelector('dialog[open]');
-    if(open&&open.id==='tempo')backFromTempo(); // in tempo.js: stops the count first, then closes
+    if(open&&open.id==='tempo')backFromTempo(); // in tempo.js: stops the count first, then closes and ends the rest
     else if(open)open.close();
     else if(cur!=='home'){document.querySelector('nav [data-tab=home]').click();scrollTo(0,0);}
     else phone.minimizeApp();

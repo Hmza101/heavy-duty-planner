@@ -1,12 +1,16 @@
 // The tempo counter: a full-screen page that counts each rep out loud, so there is no need to look at the phone.
 // Opens from the Start button on each exercise in Train. Loaded after app.js.
+// After a set it guides me to the next exercise: Go inside a superset, or a minute of rest first.
 //
 // 3, 2, 1, go, then every rep is 10 seconds: 4 up, 2 hold, 4 down. A beep every second, the phase's word at its
 // start, and the rep's number on the last second of Down. The rep counts from the moment its number is spoken.
 const PHASES=[{word:'Up',seconds:4},{word:'Hold',seconds:2},{word:'Down',seconds:4}];
 const COUNTDOWN=[['3','Three'],['2','Two'],['1','One'],['Go','Go']]; // shown, spoken
 const REP=PHASES.reduce((sum,p)=>sum+p.seconds,0);
-const tempo={on:false}; // on: counting now. Also ex, n (the session), target, reps, from (when it started), timer
+const REST=60; // seconds of rest after a superset or a single exercise
+// on: counting now. restEnds: when the rest is over, 0 when not resting. Also ex, n (the session), reps,
+// from (when the count started), next (the exercise after this one, or null) and timer.
+const tempo={on:false,restEnds:0};
 
 // What happens on second k, counted from 0 at the tap on Start.
 function tempoStep(k){
@@ -44,28 +48,33 @@ function beep(){
 }
 
 // ---------- screen ----------
-// Keeps the screen on while counting. Without it the phone would lock in the middle of a set.
+// Keeps the screen on while counting and resting. Without it the phone would lock in the middle of a set.
 let awake;
 async function stayAwake(){
   try{
     const lock=await navigator.wakeLock.request('screen');
-    if(tempo.on&&!awake)awake=lock;else lock.release();
+    if((tempo.on||tempo.restEnds)&&!awake)awake=lock;else lock.release();
   }catch(e){} // not on this phone: the count still works
 }
 function letSleep(){if(awake)awake.release().catch(()=>{});awake=null;}
 
-function drawTempo(big,small){
-  $('tempoBig').textContent=big;$('tempoSmall').textContent=small;$('tempoReps').textContent=tempo.reps;
+function drawTempo(big,small,next=''){
+  $('tempoBig').textContent=big;$('tempoSmall').textContent=small;$('tempoNext').textContent=next;$('tempoReps').textContent=tempo.reps;
+}
+// The parts of the page to show now. The others are hidden.
+function showParts(...ids){
+  for(const id of ['tempoInfo','tempoWeight','tempoStop','tempoGo','tempoSkip','tempoClose'])$(id).classList.toggle('hidden',!ids.includes(id));
 }
 function startTempo(ex){
-  Object.assign(tempo,{on:true,ex,n:selN,reps:0,from:performance.now()});
+  endRest();
+  Object.assign(tempo,{on:true,ex,next:null,n:selN,reps:0,from:performance.now()});
   $('tempoName').textContent=ex;
   $('tempoTarget').textContent=`Target ${WORKOUTS[sessionAt(selN).workout].reps} reps`;
   $('tempoVoice').classList.add('hidden');
-  $('tempoStop').classList.remove('hidden');$('tempoClose').classList.add('hidden');$('tempoWeight').classList.add('hidden');
+  showParts('tempoInfo','tempoStop');
   if(!beeper&&window.AudioContext)beeper=new AudioContext();
   if(beeper)beeper.resume().catch(()=>{});
-  fitNote($('tempo'));$('tempo').showModal();$('tempoStop').focus();
+  fitNote($('tempo'));if(!$('tempo').open)$('tempo').showModal();$('tempoStop').focus();
   stayAwake();
   tick(0);
 }
@@ -77,43 +86,96 @@ function tick(k){
   drawTempo(step.big,step.small);
   tempo.timer=setTimeout(()=>tick(Math.max(k+1,Math.floor((performance.now()-tempo.from)/1000))),tempo.from+(k+1)*1000-performance.now());
 }
-// Stops the count, shows the result and fills in the reps. Returns false if it was not counting.
+// Stops the count, fills in the reps and goes on to what comes next. Returns false if it was not counting.
 function stopTempo(){
   if(!tempo.on)return false;
   tempo.on=false;clearTimeout(tempo.timer);
   hush();letSleep();if(beeper)beeper.suspend().catch(()=>{});
-  drawTempo('Stopped','');
-  $('tempoStop').classList.add('hidden');$('tempoClose').classList.remove('hidden');
-  if(tempo.reps){logSet('1-r',String(tempo.reps));askWeight();}
+  if(tempo.reps){logSet(tempo.ex,'1-r',String(tempo.reps));afterSet();}
+  else{drawTempo('Stopped','');showParts('tempoInfo','tempoClose');}
   return true;
 }
 // Saves the working set's reps ('1-r') or weight ('1-w') and shows it in Train, over anything already there.
-function logSet(key,value){
+function logSet(ex,key,value){
   const sets=sess(tempo.n).sets;
-  (sets[tempo.ex]=sets[tempo.ex]||{})[key]=value;
+  (sets[ex]=sets[ex]||{})[key]=value;
   save();
   if(selN!==tempo.n)return;
-  const box=[...document.querySelectorAll(`#tab-train [data-k="${key}"]`)].find(x=>x.dataset.ex===tempo.ex);
+  const box=[...document.querySelectorAll(`#tab-train [data-k="${key}"]`)].find(x=>x.dataset.ex===ex);
   if(box)box.value=value;
-  drawWarmUp(tempo.ex);
+  drawWarmUp(ex);
 }
-// Asks for the weight while it is still on the machine. It can be left empty.
-function askWeight(){
-  const last=lastFor(tempo.ex,tempo.n,'1-w');
-  $('tempoKg').value=sess(tempo.n).sets[tempo.ex]['1-w']??'';
-  $('tempoKg').placeholder=last!=null?'last '+last:'kg';
-  $('tempoWeight').classList.remove('hidden');
+// A weight box for each of these exercises. They can be left empty.
+function askWeights(list){
+  $('tempoWeight').innerHTML=list.map(ex=>{
+    const last=lastFor(ex,tempo.n,'1-w');
+    return `<label>${esc(ex)} <input type="number" min="0" step="0.5" data-weigh="${esc(ex)}" placeholder="${last!=null?'last '+esc(last):'kg'}" value="${esc(sess(tempo.n).sets[ex]['1-w']??'')}"> kg</label>`;
+  }).join('');
 }
-// Back: the first one stops the count, the next one closes the page.
+
+// ---------- rest ----------
+// After a set. First exercise of a superset: Go, straight to the second, and its weight is asked later. Otherwise the
+// weight boxes, with a minute of rest before the next exercise. Nothing comes after the last one.
+function afterSet(){
+  const w=WORKOUTS[sessionAt(tempo.n).workout], into=w.into||[], i=w.ex.indexOf(tempo.ex), before=w.ex[i-1];
+  tempo.next=w.ex[i+1]||null;
+  if(into.includes(tempo.ex)){showNext();sayHere('Go');return;}
+  const both=into.includes(before)&&(sess(tempo.n).sets[before]||{})['1-r'];
+  askWeights(both?[before,tempo.ex]:[tempo.ex]);
+  if(tempo.next)startRest();
+  else{$('tempoName').textContent=w.name;drawTempo('','','Workout finished');showParts('tempoInfo','tempoWeight','tempoClose');}
+}
+// The next exercise, waiting for Start. After a rest the weight boxes stay, in case I am still typing.
+function showNext(weights){
+  $('tempoName').textContent='Next exercise';
+  drawTempo('Go','',tempo.next);
+  showParts('tempoGo',weights?'tempoWeight':'');
+}
+// Silent while the app is not on screen: there the notification does the job.
+function sayHere(text){if(!document.hidden)say(text);}
+// In the APK, apk/RestTimer.java shows the rest as a notification while the app is not on screen.
+const restNote=IN_APK?Capacitor.registerPlugin('RestTimer'):null;
+function startRest(){
+  tempo.restEnds=Date.now()+REST*1000;
+  if(restNote)restNote.start({ms:REST*1000,next:tempo.next}).catch(()=>{});
+  $('tempoName').textContent='Rest';
+  showParts('tempoInfo','tempoWeight','tempoSkip');
+  stayAwake();
+  restTick();
+}
+// The time left comes from the clock, so it stays right when the phone was locked.
+function restTick(){
+  clearTimeout(tempo.timer);
+  const ms=tempo.restEnds-Date.now(), left=Math.ceil(ms/1000);
+  if(left<=0){
+    if(document.hidden)return; // the notification says Go; this page moves on when I come back
+    const late=left<-1;endRest();showNext(true);if(!late)sayHere('Go');
+    return;
+  }
+  drawTempo(`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`,'','Next: '+tempo.next);
+  if(left<=3)sayHere(['One','Two','Three'][left-1]);
+  tempo.timer=setTimeout(restTick,ms-(left-1)*1000);
+}
+function endRest(){
+  if(!tempo.restEnds)return;
+  tempo.restEnds=0;clearTimeout(tempo.timer);letSleep();
+  if(restNote)restNote.cancel().catch(()=>{});
+}
+// Back: the first one stops the count, the next one closes the page and ends the rest.
 function backFromTempo(){if(!stopTempo())$('tempo').close();}
 
 $('tab-train').addEventListener('click',e=>{
   const b=e.target.closest('[data-tempo]');if(b)startTempo(b.dataset.tempo);
 });
-$('tempoKg').addEventListener('input',e=>logSet('1-w',e.target.value));
+$('tempoWeight').addEventListener('input',e=>logSet(e.target.dataset.weigh,'1-w',e.target.value));
+$('tempoGo').addEventListener('click',()=>startTempo(tempo.next));
+$('tempoSkip').addEventListener('click',()=>{endRest();hush();showNext(true);});
 $('tempoStop').addEventListener('click',stopTempo);
 $('tempoBack').addEventListener('click',backFromTempo);
 $('tempoClose').addEventListener('click',()=>$('tempo').close());
 $('tempo').addEventListener('cancel',e=>{e.preventDefault();backFromTempo();}); // the Esc key
-$('tempo').addEventListener('close',()=>{stopTempo();renderWhenFree();}); // in sync.js: shows anything that arrived meanwhile
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTempo();});
+$('tempo').addEventListener('close',()=>{stopTempo();endRest();hush();renderWhenFree();}); // in sync.js: shows anything that arrived meanwhile
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopTempo();
+  else if(tempo.restEnds){awake=null;stayAwake();restTick();} // the phone let go of the screen lock meanwhile
+});
